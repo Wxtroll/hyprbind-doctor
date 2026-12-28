@@ -104,7 +104,7 @@ Los códigos valen igual para `explain`, limitados a esa combinación. `free` de
 
 ## Proyecto
 
-Un solo paquete de Rust: `src/lib.rs` es el motor, sin interfaz; `src/main.rs`, la terminal, con sus textos en `src/text.rs`; `src/hl.lua`, el `hl` simulado, incluido en el binario.
+Un solo paquete de Rust: `src/lib.rs` es el motor, con los textos comunes en `src/text.rs`; `src/main.rs`, la terminal; `src/gtk/`, la ventana; `src/hl.lua`, el `hl` simulado, incluido en el binario.
 
 Dependencias: `mlua` (Lua 5.5 del sistema), `serde` y `serde_json`. La validación de teclas usa `libxkbcommon`, que Hyprland ya necesita. En el sistema hacen falta `lua` y `bubblewrap`.
 

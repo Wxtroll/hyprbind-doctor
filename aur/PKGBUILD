@@ -1,39 +1,53 @@
 # Maintainer: Wxtroll <139521738+Wxtroll at users dot noreply dot github dot com>
 
-pkgname=hyprbind-doctor
-pkgver=0.1.0
+pkgbase=hyprbind-doctor
+pkgname=(hyprbind-doctor hyprbind-doctor-gtk)
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='Explains why a Hyprland keybind does not do what it should'
 arch=('x86_64')
 url='https://github.com/Wxtroll/hyprbind-doctor'
 license=('MIT')
-depends=('bubblewrap' 'glibc' 'libgcc' 'libxkbcommon' 'lua')
-makedepends=('cargo')
-optdepends=('hyprland: compare the configuration with the loaded keybinds')
-source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('d282c2f0f6676887cd4a7af74b23a39e1e23f871d3ba8fef1d4dc2a803af4cba')
+makedepends=('cargo' 'gtk4' 'libadwaita' 'libxkbcommon' 'lua')
+source=("$pkgbase-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
 
 prepare() {
-  cd "$pkgname-$pkgver"
+  cd "$pkgbase-$pkgver"
   cargo fetch --locked --target host-tuple
 }
 
 build() {
-  cd "$pkgname-$pkgver"
+  cd "$pkgbase-$pkgver"
   export CARGO_TARGET_DIR=target
-  cargo build --frozen --release
+  cargo build --frozen --release --all-features
 }
 
 check() {
-  cd "$pkgname-$pkgver"
+  cd "$pkgbase-$pkgver"
   export CARGO_TARGET_DIR=target
   # The integration tests need bubblewrap, which does not work in every build chroot.
-  cargo test --frozen --lib --bins
+  cargo test --frozen --all-features --lib --bins
 }
 
-package() {
-  cd "$pkgname-$pkgver"
+package_hyprbind-doctor() {
+  depends=('bubblewrap' 'glibc' 'libgcc' 'libxkbcommon' 'lua')
+  optdepends=('hyprland: compare the configuration with the loaded keybinds')
+
+  cd "$pkgbase-$pkgver"
   install -Dm755 -t "$pkgdir/usr/bin" "target/release/$pkgname"
   install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
   install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname" README.md README.es.md
+}
+
+package_hyprbind-doctor-gtk() {
+  pkgdesc+=' (window)'
+  depends=('bubblewrap' 'glib2' 'glibc' 'gtk4' 'hicolor-icon-theme' 'libadwaita' 'libgcc' 'libxkbcommon' 'lua' 'pango')
+  optdepends=('hyprland: compare the configuration with the loaded keybinds')
+
+  cd "$pkgbase-$pkgver"
+  install -Dm755 -t "$pkgdir/usr/bin" "target/release/$pkgname"
+  install -Dm644 -t "$pkgdir/usr/share/applications" data/io.github.Wxtroll.HyprbindDoctor.desktop
+  install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/scalable/apps" data/io.github.Wxtroll.HyprbindDoctor.svg
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
 }

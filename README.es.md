@@ -37,11 +37,7 @@ Los mensajes salen en español si tu sistema está en español; si no, en inglé
 
 ## Ventana
 
-`hyprbind-doctor-gtk` muestra lo mismo sobre un teclado dibujado con tu distribución: qué teclas están libres, en uso o con problemas, y en qué archivo y línea está cada atajo. Todavía no va en el paquete. Con `libadwaita` 1.7 o posterior y GTK 4.18 o posterior, además de lo que pide la terminal:
-
-```bash
-cargo run --release --locked --features gui --bin hyprbind-doctor-gtk
-```
+`hyprbind-doctor-gtk` muestra lo mismo sobre un teclado dibujado con tu distribución: qué teclas están libres, en uso o con problemas, y en qué archivo y línea está cada atajo.
 
 F5 vuelve a revisar y Ctrl+Shift+C copia el informe para foros.
 
@@ -49,12 +45,13 @@ F5 vuelve a revisar y Ctrl+Shift+C copia el informe para foros.
 
 - Hyprland 0.55 o posterior con la configuración en Lua. Probado en 0.57.2.
 - bubblewrap, Lua 5.5, libxkbcommon y un núcleo con Landlock.
+- Para la ventana, GTK 4.18 y libadwaita 1.7, o posteriores.
 
 No necesita root ni red.
 
 ## Instalar
 
-En Arch Linux y derivadas, construye el paquete e instálalo con pacman:
+En Arch Linux y derivadas, construye los paquetes e instálalos con pacman:
 
 ```bash
 git clone https://github.com/Wxtroll/hyprbind-doctor
@@ -63,9 +60,11 @@ git clone https://github.com/Wxtroll/hyprbind-doctor
 cd hyprbind-doctor/aur && makepkg -si
 ```
 
-Todavía no está en AUR. Para quitarlo: `sudo pacman -Rns hyprbind-doctor`.
+Se instalan `hyprbind-doctor`, para la terminal, y `hyprbind-doctor-gtk`, la ventana, que aparece en tu menú de aplicaciones. Cada uno funciona sin el otro.
 
-Para construir solo el programa, con `rust`, `lua`, `libxkbcommon`, `bubblewrap` y `base-devel` instalados, usa `cargo build --release --locked`. Queda en `target/release/hyprbind-doctor`.
+Todavía no está en AUR. Para quitarlos: `sudo pacman -Rns hyprbind-doctor hyprbind-doctor-gtk`.
+
+Para construir solo el programa, con `rust`, `lua`, `libxkbcommon`, `bubblewrap` y `base-devel` instalados, usa `cargo build --release --locked`. Queda en `target/release/hyprbind-doctor`. Para tener también la ventana, instala `libadwaita` y añade `--features gui`.
 
 ## ¿Es seguro?
 

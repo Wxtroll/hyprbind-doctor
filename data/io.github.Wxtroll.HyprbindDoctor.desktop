@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=HyprBind Doctor
+Comment=Find out why a Hyprland keybind does not do what it should
+Comment[es]=Averigua por qué un atajo de Hyprland no hace lo que debería
+Exec=hyprbind-doctor-gtk
+Icon=io.github.Wxtroll.HyprbindDoctor
+Categories=Utility;GTK;
+Keywords=hyprland;keybind;shortcut;keyboard;
+Keywords[es]=hyprland;atajo;tecla;teclado;
+StartupNotify=true
