@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Cada lunes, por si aparece una vulnerabilidad o Arch actualiza algo.
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Arch, porque la app usa el Lua 5.5 del sistema.
+    container:
+      image: archlinux:base-devel
+      # bubblewrap no puede crear su aislamiento dentro de un contenedor normal.
+      options: --privileged
+    steps:
+      - name: Instalar dependencias
+        run: pacman -Syu --noconfirm --needed rust lua libxkbcommon bubblewrap cargo-audit
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Formato
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Pruebas
+        run: cargo test --locked
+      - name: Vulnerabilidades en las dependencias
+        run: cargo audit
