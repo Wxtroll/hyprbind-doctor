@@ -1,0 +1,7 @@
+local atajo = hl.bind("SUPER + J", hl.dsp.exec_cmd("a"))
+hl.bind("SUPER + J", hl.dsp.exec_cmd("b"))
+atajo.remove()
+atajo.remove()
+hl.bind("SUPER + K", hl.dsp.exec_cmd("c"))
+hl.bind("SUPER + L", hl.dsp.exec_cmd("d"))
+hl.unbind("super+k")

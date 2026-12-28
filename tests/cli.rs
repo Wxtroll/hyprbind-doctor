@@ -79,6 +79,15 @@ fn guide_case_is_an_error_when_hyprland_has_it_loaded() {
 }
 
 #[test]
+fn chosen_file_is_not_compared_with_hyprland() {
+    let path = format!("{}/tests/hyprctl:/usr/bin", env!("CARGO_MANIFEST_DIR"));
+    let mut app = app("es");
+    app.env("PATH", path).env("HYPRLAND_INSTANCE_SIGNATURE", "x").arg("--config").arg(case("bucle"));
+    let text = stdout(&app.output().unwrap());
+    assert!(text.contains("sin comparar con Hyprland\n"), "{text}");
+}
+
+#[test]
 fn unresponsive_hyprland_is_not_reported_as_closed() {
     let run = |args: &[&str]| {
         let home = home("sin-respuesta", &["bucle/hyprland.lua"]);
@@ -171,6 +180,8 @@ fn explain_shows_legitimate_repetitions() {
 #[test]
 fn explain_is_limited_to_that_combo() {
     assert_eq!(json("unbind", &["explain", "SHIFT + SUPER + D"])["diagnostics"].as_array().unwrap().len(), 2);
+    let repeated = stdout(&run("guia", &["explain", "SUPER + Return"]));
+    assert!(!repeated.contains("no es un problema"), "{repeated}");
     let unused = run("guia", &["explain", "SUPER + K"]);
     assert_eq!(unused.status.code(), Some(0));
     assert!(stdout(&unused).contains("no está asignada"), "{}", stdout(&unused));

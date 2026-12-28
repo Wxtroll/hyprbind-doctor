@@ -108,7 +108,8 @@ pub fn anonymize(mut report: Report, who: &Identity) -> Report {
 
 #[cfg(test)]
 mod tests {
-    use super::Identity;
+    use super::{Identity, anonymize};
+    use crate::{Action, Bind, Loc, Report};
 
     fn who() -> Identity {
         Identity { home: "/home/ana".into(), user: "ana".into() }
@@ -147,5 +148,23 @@ mod tests {
         let nobody = Identity { home: String::new(), user: String::new() };
         assert_eq!(nobody.path("/usr/bin/a"), "/usr/bin/a");
         assert_eq!(nobody.path("/home/ana/a"), ".../a");
+    }
+
+    #[test]
+    fn binds_keep_nothing_private() {
+        let bind = Bind {
+            id: 0,
+            keys: "SUPER + A".into(),
+            submap: "de ana".into(),
+            flags: Vec::new(),
+            device: "tok3n".into(),
+            desc: "tok3n".into(),
+            action: Action { kind: "exec_cmd".into(), arg: "curl tok3n".into(), extra: "tok3n".into() },
+            at: vec![Loc { file: "/home/ana/a.lua".into(), line: 1 }],
+        };
+        let report = anonymize(Report { binds: vec![bind], matches: None, diagnostics: Vec::new() }, &who());
+        let shown = format!("{report:?}");
+        assert!(!shown.contains("tok3n") && !shown.contains("ana"), "{shown}");
+        assert!(shown.contains("curl"), "{shown}");
     }
 }

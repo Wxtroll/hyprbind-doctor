@@ -1,0 +1,5 @@
+hl.define_submap("uno", function() hl.bind("SUPER + J", hl.dsp.exec_cmd("a")) end)
+hl.define_submap("dos", function() hl.bind("SUPER + J", hl.dsp.exec_cmd("b")) end)
+hl.unbind("SUPER + J")
+hl.define_submap("uno", function() hl.bind("SUPER + K", hl.dsp.exec_cmd("a")) end)
+hl.unbind("SUPER + K")

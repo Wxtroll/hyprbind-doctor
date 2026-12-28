@@ -81,3 +81,27 @@ pub fn live() -> Result<Option<Live>, Error> {
     let Version { version } = hyprctl("version")?;
     Ok(Some(Live { version, binds: hyprctl("binds")? }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Action;
+
+    #[test]
+    fn click_and_drag_are_shown_as_release() {
+        for (flag, release) in [("click", true), ("drag", true), ("release", true), ("locked", false)] {
+            let bind = Bind {
+                id: 0,
+                keys: "SUPER + A".into(),
+                submap: String::new(),
+                flags: vec![flag.into()],
+                device: String::new(),
+                desc: String::new(),
+                action: Action { kind: "exec_cmd".into(), arg: "x".into(), extra: String::new() },
+                at: Vec::new(),
+            };
+            let combo = Combo::parse(&bind.keys).unwrap();
+            assert_eq!(LiveBind::expected(&bind, &combo).release, release, "{flag}");
+        }
+    }
+}

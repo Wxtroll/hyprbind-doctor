@@ -123,6 +123,21 @@ fn unbind_reaching_another_submap_is_a_warning() {
 }
 
 #[test]
+fn unbind_that_only_reaches_other_submaps_warns_if_there_are_several() {
+    let report = analyze("unbind-varios");
+    let submaps = vec!["uno".into(), "dos".into()];
+    assert_eq!(problems(&report), [&Problem::UnbindOtherSubmap { submaps }], "con uno solo, era lo que se buscaba");
+}
+
+#[test]
+fn removing_through_the_bind_object_only_removes_that_bind() {
+    let report = analyze("unbind-objeto");
+    assert_eq!(problems(&report), Vec::<&Problem>::new());
+    let left: Vec<_> = report.binds.iter().map(|b| b.action.arg.as_str()).collect();
+    assert_eq!(left, ["b", "d"]);
+}
+
+#[test]
 fn wrapper_is_never_the_origin() {
     let report = analyze("envoltorio");
     assert_eq!(problems(&report), [&Problem::DuplicateCleaned]);
