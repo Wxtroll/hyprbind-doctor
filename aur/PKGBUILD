@@ -11,7 +11,7 @@ depends=('bubblewrap' 'glibc' 'libgcc' 'libxkbcommon' 'lua')
 makedepends=('cargo')
 optdepends=('hyprland: compare the configuration with the loaded keybinds')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('SKIP') # updpkgsums, when the release exists
+sha256sums=('d282c2f0f6676887cd4a7af74b23a39e1e23f871d3ba8fef1d4dc2a803af4cba')
 
 prepare() {
   cd "$pkgname-$pkgver"
