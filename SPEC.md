@@ -155,4 +155,16 @@ Todos están comprobados: del 1 al 13 y el 15, con pruebas automáticas; el 14, 
 
 ## Fuera de la versión 1
 
-Aplicar arreglos, `hyprland.conf`, Sway, Niri, keyd, kanata e interfaz gráfica.
+Aplicar arreglos, `hyprland.conf`, Sway, Niri, keyd y kanata.
+
+## Interfaz gráfica
+
+Una ventana con el mismo motor que la terminal. El centro es un teclado dibujado: se eligen los modificadores en el propio dibujo y cada tecla muestra si está libre, en uso, con avisos o con errores.
+
+- **Programa aparte:** `hyprbind-doctor-gtk`, con GTK 4 y libadwaita. La terminal sigue sin depender de ellos.
+- **Teclado:** las letras salen de la distribución que use Hyprland (`input:kb_layout`), con `libxkbcommon`. Las teclas que no están en el dibujo, el ratón y los submapas van en una lista debajo.
+- **Problemas:** la misma lista, gravedad y textos que en la terminal. Al elegir uno, se marca su tecla y se ven sus archivos y líneas.
+- **Botones:** volver a revisar y copiar el informe sin datos personales.
+- **No hace:** modificar la configuración, vigilar cambios en segundo plano ni guardar ajustes.
+
+Terminada significa: el caso guía muestra las tres líneas; los números coinciden con los de la terminal con la configuración real; se usa entera con el teclado; cabe en media pantalla; la ventana no se congela mientras revisa.

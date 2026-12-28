@@ -1,21 +1,28 @@
 //! Motor de HyprBind Doctor: ejecuta la configuración de Hyprland aislada,
-//! anota sus atajos y clasifica los problemas. No muestra nada por pantalla.
+//! anota sus atajos y clasifica los problemas. También prepara los textos que comparten la terminal
+//! y la ventana, pero no muestra nada.
 
+mod analysis;
 mod check;
 mod combo;
 mod command;
+mod keyboard;
 mod live;
+pub mod output;
 mod privacy;
 mod query;
 mod sandbox;
+pub mod text;
 
+pub use analysis::{Analysis, analyze, forum_report};
 pub use check::{Diagnostic, Origin, Problem, Report, Severity, check};
 pub use combo::{Combo, ComboError, suggest_key};
 pub use command::program_exists;
-pub use live::{Live, LiveBind, live};
+pub use keyboard::{Board, COLUMNS, Cap, Key, MODIFIERS, Slot, board, held, keys, locate};
+pub use live::{Layout, Live, LiveBind, layout, live};
 pub use privacy::{Identity, anonymize};
 pub use query::{explain, free};
-pub use sandbox::{INSIDE, record, run_inside};
+pub use sandbox::{record, run_inside};
 
 use serde::Deserialize;
 use std::path::{Path, PathBuf};

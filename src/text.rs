@@ -1,7 +1,6 @@
 //! Todos los textos que ve el usuario, en español e inglés.
 
-use crate::cli::UsageError;
-use hyprbind_doctor::{Action, ComboError, Diagnostic, Error, Problem, Severity, suggest_key};
+use crate::{Action, ComboError, Diagnostic, Error, Problem, Severity, suggest_key};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
@@ -22,49 +21,6 @@ impl Lang {
             Self::En => en,
         }
     }
-}
-
-pub fn help(lang: Lang) -> &'static str {
-    lang.pick(
-        "\
-Explica por qué un atajo de Hyprland no hace lo que debería. Nunca modifica tu configuración.
-
-Uso: hyprbind-doctor [ORDEN] [OPCIONES]
-
-Órdenes:
-  (ninguna)           Revisa la configuración y muestra los problemas
-  explain COMBINACIÓN Qué hace una combinación, por ejemplo: explain \"SUPER + Return\"
-  free MODIFICADORES  Teclas libres con esos modificadores, por ejemplo: free \"SUPER + SHIFT\"
-  report              Informe para foros, sin datos personales
-
-Opciones:
-  --json              Salida para scripts
-  --config ARCHIVO    Analiza ese hyprland.lua, sin compararlo con Hyprland
-  -h, --help          Muestra esta ayuda
-  -V, --version       Muestra la versión
-
-Código de salida: 0 sin errores ni avisos, 1 con errores o avisos, 2 si no se pudo analizar.
-",
-        "\
-Explains why a Hyprland keybind does not do what it should. Never changes your configuration.
-
-Usage: hyprbind-doctor [COMMAND] [OPTIONS]
-
-Commands:
-  (none)            Check the configuration and show the problems
-  explain COMBO     What a combo does, for example: explain \"SUPER + Return\"
-  free MODIFIERS    Unused keys with those modifiers, for example: free \"SUPER + SHIFT\"
-  report            Report for forums, without personal data
-
-Options:
-  --json            Output for scripts
-  --config FILE     Check that hyprland.lua, without comparing it with Hyprland
-  -h, --help        Show this help
-  -V, --version     Show the version
-
-Exit code: 0 without errors or warnings, 1 with errors or warnings, 2 if the check was not possible.
-",
-    )
 }
 
 pub fn severity(severity: Severity, lang: Lang) -> &'static str {
@@ -170,8 +126,8 @@ pub fn message(diagnostic: &Diagnostic, lang: Lang) -> String {
             )
         }
         Problem::MissingProgram { program } => lang.pick(
-            format!("el programa \"{program}\" no está en el PATH de esta terminal"),
-            format!("the program \"{program}\" is not in the PATH of this terminal"),
+            format!("el programa \"{program}\" no está en el PATH con el que se abrió HyprBind Doctor"),
+            format!("the program \"{program}\" is not in the PATH HyprBind Doctor was started with"),
         ),
         Problem::Unverifiable => {
             lang.pick("no verificable: usa una función de Lua o sintaxis de shell", "cannot be verified: it uses a Lua function or shell syntax").to_owned()
@@ -192,6 +148,13 @@ pub fn message(diagnostic: &Diagnostic, lang: Lang) -> String {
             "the configuration does not finish loading. Only what was read before stopping was checked",
         ).to_owned(),
     }
+}
+
+pub fn harmless_repetition(lang: Lang) -> &'static str {
+    lang.pick(
+        "Se repite en condiciones distintas, así que no es un problema.",
+        "It is repeated under different conditions, so it is not a problem.",
+    )
 }
 
 /// El cambio propuesto, cuando hay uno claro.
@@ -273,16 +236,6 @@ pub fn failure(error: &Error, lang: Lang) -> String {
             format!("Hyprland could not be asked, so only the files are checked: {detail}"),
         ),
     }
-}
-
-pub fn usage(error: &UsageError, lang: Lang) -> String {
-    let problem = match error {
-        UsageError::Unknown(what) => {
-            lang.pick(format!("no entiendo \"{what}\""), format!("unknown argument \"{what}\""))
-        }
-        UsageError::Missing(what) => lang.pick(format!("falta el valor de {what}"), format!("{what} needs a value")),
-    };
-    format!("{problem}\n{}", lang.pick("Consulta hyprbind-doctor --help", "See hyprbind-doctor --help"))
 }
 
 pub fn wrong_combo(error: &ComboError, lang: Lang) -> String {

@@ -134,7 +134,7 @@ impl Diagnostic {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Report {
     /// Atajos activos al terminar de cargar la configuración.
     pub binds: Vec<Bind>,

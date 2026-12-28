@@ -1,0 +1,38 @@
+.key {
+  padding: 0 2px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 8px;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  color: var(--window-fg-color);
+  background: none;
+}
+.key:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.key.small { font-size: 0.85em; }
+.key.other { padding: 6px 12px; }
+
+.used { background: color-mix(in srgb, currentColor 32%, transparent); border-color: transparent; }
+.key.used:hover { background: color-mix(in srgb, currentColor 40%, transparent); }
+.warning-fill, .key.warning-fill:hover { background: var(--warning-bg-color); color: var(--warning-fg-color); border-color: transparent; }
+.error-fill, .key.error-fill:hover { background: var(--error-bg-color); color: var(--error-fg-color); border-color: transparent; }
+
+.key.modifier { border-color: color-mix(in srgb, currentColor 55%, transparent); }
+.key.modifier:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); border-color: transparent; }
+.key:checked:not(.modifier) { outline: 3px solid var(--accent-bg-color); outline-offset: 1px; }
+
+.times {
+  min-width: 18px;
+  min-height: 18px;
+  border-radius: 9px;
+  font-size: 0.8em;
+  font-weight: 700;
+  background: var(--window-fg-color);
+  color: var(--window-bg-color);
+}
+
+.swatch { min-width: 16px; min-height: 16px; border-radius: 5px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); }
+.swatch.used, .swatch.warning-fill, .swatch.error-fill { border-color: transparent; }
+.tag { padding: 3px 0; border-radius: 6px; font-size: 0.85em; font-weight: 700; }
+.origin { padding: 10px 14px; border-radius: 8px; background: color-mix(in srgb, currentColor 7%, transparent); }
+.detail { padding: 18px; }

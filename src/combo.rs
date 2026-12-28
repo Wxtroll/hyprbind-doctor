@@ -18,7 +18,7 @@ fn keysym(name: &str) -> Option<u32> {
     (sym != 0).then_some(sym)
 }
 
-const MODIFIERS: [(&str, u32); 14] = [
+pub(crate) const MODIFIERS: [(&str, u32); 14] = [
     ("SUPER", 64),
     ("CTRL", 4),
     ("ALT", 8),

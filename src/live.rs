@@ -58,13 +58,40 @@ pub struct Live {
     pub binds: Vec<LiveBind>,
 }
 
-fn hyprctl<T: DeserializeOwned>(request: &str) -> Result<T, Error> {
-    let output = Command::new("hyprctl").args([request, "-j"]).output().map_err(|e| Error::Hyprctl(e.to_string()))?;
+fn hyprctl<T: DeserializeOwned>(request: &[&str]) -> Result<T, Error> {
+    let output = Command::new("hyprctl").args(request).arg("-j").output().map_err(|e| Error::Hyprctl(e.to_string()))?;
     let text = String::from_utf8_lossy(&output.stdout);
     if !output.status.success() {
         return Err(Error::Hyprctl(text.trim().to_owned()));
     }
     serde_json::from_str(&text).map_err(|e| Error::Hyprctl(e.to_string()))
+}
+
+fn is_running() -> bool {
+    std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some_and(|v| !v.is_empty())
+}
+
+/// Distribución del teclado, con los nombres que usa XKB. Lo vacío queda a elección de libxkbcommon.
+#[derive(Debug, Clone, Default)]
+pub struct Layout {
+    pub layout: String,
+    pub variant: String,
+    pub options: String,
+}
+
+/// Distribución que usa Hyprland, o la predeterminada del sistema si no se puede saber.
+pub fn layout() -> Layout {
+    #[derive(Deserialize)]
+    struct Setting {
+        str: String,
+    }
+
+    let ask = |name: &str| {
+        let setting = is_running().then(|| hyprctl::<Setting>(&["getoption", name]).ok()).flatten();
+        // Hyprland escribe así un texto vacío.
+        setting.map(|s| s.str).filter(|s| s != "[[EMPTY]]").unwrap_or_default()
+    };
+    Layout { layout: ask("input:kb_layout"), variant: ask("input:kb_variant"), options: ask("input:kb_options") }
 }
 
 /// Pregunta a Hyprland por su versión y sus atajos. Devuelve `None` si no está abierto.
@@ -74,11 +101,11 @@ pub fn live() -> Result<Option<Live>, Error> {
         version: String,
     }
 
-    if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_none_or(|v| v.is_empty()) {
+    if !is_running() {
         return Ok(None);
     }
-    let Version { version } = hyprctl("version")?;
-    Ok(Some(Live { version, binds: hyprctl("binds")? }))
+    let Version { version } = hyprctl(&["version"])?;
+    Ok(Some(Live { version, binds: hyprctl(&["binds"])? }))
 }
 
 #[cfg(test)]

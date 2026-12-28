@@ -3,7 +3,7 @@
 use crate::{Bind, Combo, ComboError, Report};
 
 /// La combinación de un atajo, con `mods` si se activa con cualquier modificador.
-fn combo(bind: &Bind, mods: u32) -> Option<Combo> {
+pub(crate) fn combo(bind: &Bind, mods: u32) -> Option<Combo> {
     let own = Combo::parse(&bind.keys).ok()?;
     Some(if bind.has("ignore_mods") { own.with_modifiers(mods) } else { own })
 }

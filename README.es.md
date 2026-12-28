@@ -35,6 +35,16 @@ También detecta atajos distintos con las mismas teclas, `hl.unbind` que no quit
 
 Los mensajes salen en español si tu sistema está en español; si no, en inglés.
 
+## Ventana
+
+`hyprbind-doctor-gtk` muestra lo mismo sobre un teclado dibujado con tu distribución: qué teclas están libres, en uso o con problemas, y en qué archivo y línea está cada atajo. Todavía no va en el paquete. Con `libadwaita` 1.7 o posterior y GTK 4.18 o posterior, además de lo que pide la terminal:
+
+```bash
+cargo run --release --locked --features gui --bin hyprbind-doctor-gtk
+```
+
+F5 vuelve a revisar y Ctrl+Shift+C copia el informe para foros.
+
 ## Requisitos
 
 - Hyprland 0.55 o posterior con la configuración en Lua. Probado en 0.57.2.
@@ -69,6 +79,7 @@ La configuración sí puede leer tus archivos, igual que en Hyprland, pero no ca
 - Una configuración que dependa de monitores, ventanas o dispositivos no ve tu sesión real y podría registrar otros atajos.
 - Los atajos creados después de cargar (eventos, temporizadores) solo aparecen como diferencia con Hyprland.
 - Una tecla escrita por código (`code:36`) no se compara con la misma escrita por nombre (`Return`).
+- Con Hyprland cerrado, la ventana dibuja la distribución predeterminada del sistema, no la de tu configuración.
 
 La lista completa y el formato del JSON están en [SPEC.md](SPEC.md).
 

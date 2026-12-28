@@ -1,11 +1,15 @@
 //! Presentación de un análisis: texto para personas y JSON para scripts.
 
 use crate::text::{self, Lang};
-use hyprbind_doctor::{Action, Bind, Combo, Diagnostic, Loc, Problem, Report, Severity};
+use crate::{Action, Bind, Combo, Diagnostic, Loc, Problem, Report, Severity};
 use serde::Serialize;
 use std::fmt::Write;
 
+/// Encabeza el informe para foros.
+pub const VERSION: &str = concat!("hyprbind-doctor ", env!("CARGO_PKG_VERSION"), "\n");
+
 /// Lo que hace falta para presentar un análisis, además de sus problemas.
+#[derive(Debug, Clone)]
 pub struct Context {
     pub lang: Lang,
     /// Carpeta personal, que en el texto se muestra como `~`.
@@ -14,7 +18,7 @@ pub struct Context {
     pub hyprland: Hyprland,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Hyprland {
     pub running: bool,
     pub version: Option<String>,
@@ -155,8 +159,16 @@ pub fn json(report: &Report, view: &View, context: &Context) -> serde_json::Resu
     serde_json::to_string_pretty(&document).map(|json| json + "\n")
 }
 
-/// Texto para la terminal. Quita los caracteres de la configuración que controlan la terminal
-/// o que cambian el sentido de lectura, que harían ver algo distinto de lo que hay.
+/// Quita los caracteres de la configuración que controlan la terminal o que cambian el sentido
+/// de lectura, que harían ver algo distinto de lo que hay. Acorta la carpeta personal a `~`.
+pub fn tidy(text: &str, home: &str) -> String {
+    let short =
+        if home.len() > 1 { text.replace(&format!("{}/", home.trim_end_matches('/')), "~/") } else { text.to_owned() };
+    let deceptive = |c| matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    short.chars().filter(|&c| c == '\n' || !(c.is_control() || deceptive(c))).collect()
+}
+
+/// Texto para la terminal.
 pub fn text(report: &Report, view: &View, context: &Context) -> String {
     let mut out = String::new();
     // Escribir en un `String` no puede fallar.
@@ -165,18 +177,13 @@ pub fn text(report: &Report, view: &View, context: &Context) -> String {
         View::Explain(keys) => explain(&mut out, report, keys, context.lang),
         View::Free(modifiers, combos) => free(&mut out, report, modifiers, combos, context.lang),
     };
-    if context.home.len() > 1 {
-        out = out.replace(&format!("{}/", context.home.trim_end_matches('/')), "~/");
-    }
-    let deceptive = |c| matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
-    out.chars().filter(|&c| c == '\n' || !(c.is_control() || deceptive(c))).collect()
+    tidy(&out, &context.home)
 }
 
-fn check(out: &mut String, report: &Report, context: &Context) -> std::fmt::Result {
+/// Cuántos atajos hay y si coinciden con los de Hyprland.
+pub fn overview(report: &Report, context: &Context) -> String {
     let lang = context.lang;
-    let summary = Summary::new(report);
-    writeln!(out, "{}", context.config)?;
-    let binds = if summary.binds == 1 { lang.pick("atajo", "bind") } else { lang.pick("atajos", "binds") };
+    let binds = if report.binds.len() == 1 { lang.pick("atajo", "bind") } else { lang.pick("atajos", "binds") };
     let hyprland = &context.hyprland;
     let compared = match hyprland.matches {
         Some(true) => lang.pick(", los mismos que en Hyprland ", ", the same as in Hyprland "),
@@ -188,7 +195,14 @@ fn check(out: &mut String, report: &Report, context: &Context) -> std::fmt::Resu
         ),
     };
     let version = hyprland.version.as_deref().filter(|_| hyprland.matches.is_some()).unwrap_or_default();
-    writeln!(out, "{} {binds}{compared}{version}", summary.binds)?;
+    format!("{} {binds}{compared}{version}", report.binds.len())
+}
+
+fn check(out: &mut String, report: &Report, context: &Context) -> std::fmt::Result {
+    let lang = context.lang;
+    let summary = Summary::new(report);
+    writeln!(out, "{}", context.config)?;
+    writeln!(out, "{}", overview(report, context))?;
 
     let (notes, problems): (Vec<_>, Vec<_>) = report.diagnostics.iter().partition(|d| d.severity() == Severity::Info);
     for diagnostic in problems {
@@ -294,11 +308,7 @@ fn explain(out: &mut String, report: &Report, keys: &str, lang: Lang) -> std::fm
     let repeated =
         report.diagnostics.iter().any(|d| matches!(d.problem, Problem::Duplicate { .. } | Problem::Conflict));
     if report.binds.len() > 1 && !repeated {
-        let text = lang.pick(
-            "Se repite en condiciones distintas, así que no es un problema.",
-            "It is repeated under different conditions, so it is not a problem.",
-        );
-        writeln!(out, "\n{text}")?;
+        writeln!(out, "\n{}", text::harmless_repetition(lang))?;
     }
     for diagnostic in &report.diagnostics {
         problem(out, diagnostic, lang)?;

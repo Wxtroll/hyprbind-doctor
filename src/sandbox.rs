@@ -3,15 +3,15 @@
 
 use crate::{Combo, Error, Event};
 use mlua::{HookTriggers, Lua};
-use std::ffi::c_long;
+use std::ffi::{OsString, c_long};
 use std::io::{Read, Write};
 use std::path::Path;
-use std::process::{Command, Stdio, exit};
+use std::process::{Command, ExitCode, Stdio, exit};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// Argumento con el que el programa se relanza a sí mismo dentro del aislamiento.
-pub const INSIDE: &str = "__inside";
+const INSIDE: &str = "__inside";
 
 /// Un bucle en Lua se corta aquí, y se sabe en qué línea estaba.
 const LUA_LIMIT: Duration = Duration::from_secs(5);
@@ -41,7 +41,7 @@ const ENVIRONMENT: [&str; 12] = [
 /// Ejecuta `config` aislada y devuelve lo que hizo.
 ///
 /// `exe` es el binario de la app, que se relanza dentro del aislamiento y
-/// debe llamar a [`run_inside`] cuando su primer argumento sea [`INSIDE`].
+/// debe empezar por [`run_inside`].
 pub fn record(config: &Path, exe: &Path) -> Result<Vec<Event>, Error> {
     let failed = |e: std::io::Error| Error::Sandbox(e.to_string());
     let config = std::path::absolute(config).map_err(failed)?;
@@ -133,8 +133,21 @@ fn deny_writes() -> std::io::Result<()> {
     Ok(())
 }
 
-/// Punto de entrada dentro del aislamiento. No llamar fuera de él: ejecuta `config`.
-pub fn run_inside(config: &str) -> mlua::Result<()> {
+/// Lo primero que hace el programa: si [`record`] lo relanzó dentro del aislamiento,
+/// ejecuta la configuración y devuelve con qué código salir.
+pub fn run_inside(args: &[OsString]) -> Option<ExitCode> {
+    let [first, config] = args else { return None };
+    (first == INSIDE).then(|| match interpret(&config.to_string_lossy()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    })
+}
+
+/// No llamar fuera del aislamiento: ejecuta `config`.
+fn interpret(config: &str) -> mlua::Result<()> {
     deny_writes().map_err(|e| mlua::Error::runtime(format!("Landlock: {e}")))?;
     std::thread::spawn(|| {
         std::thread::sleep(TOTAL_LIMIT);

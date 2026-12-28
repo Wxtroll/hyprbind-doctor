@@ -3,7 +3,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-/// Si un programa se puede ejecutar: por ruta, o buscándolo en el PATH de esta terminal.
+/// Si un programa se puede ejecutar: por ruta, o buscándolo en el PATH del proceso.
 pub fn program_exists(program: &str) -> bool {
     let executable = |p: &Path| p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
     if let Some(rest) = program.strip_prefix("~/") {

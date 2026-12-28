@@ -35,6 +35,16 @@ It also detects different binds on the same keys, `hl.unbind` calls that remove 
 
 Messages are in Spanish if your locale is, and in English otherwise.
 
+## Window
+
+`hyprbind-doctor-gtk` shows the same results on a keyboard drawn with your layout: which keys are unused, in use or have problems, and the file and line of every keybind. It is not in the package yet. With `libadwaita` 1.7 or later and GTK 4.18 or later, on top of what the terminal version needs:
+
+```bash
+cargo run --release --locked --features gui --bin hyprbind-doctor-gtk
+```
+
+F5 checks again and Ctrl+Shift+C copies the forum report.
+
 ## Requirements
 
 - Hyprland 0.55 or later with a Lua configuration. Tested on 0.57.2.
@@ -69,6 +79,7 @@ The configuration can still read your files, as it can in Hyprland, but it canno
 - A configuration that depends on monitors, windows or devices does not see your real session, so it could register other keybinds.
 - Keybinds created after loading (events, timers) only appear as a difference with Hyprland.
 - A key written by code (`code:36`) is not compared with the same key written by name (`Return`).
+- With Hyprland closed, the window draws the default system layout, not the one in your configuration.
 
 The full list and the JSON format are in [SPEC.md](SPEC.md) (in Spanish).
 
