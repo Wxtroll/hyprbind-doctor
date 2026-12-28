@@ -1,0 +1,6 @@
+#!/bin/sh
+# Responde como el Hyprland 0.57.2 de prueba que cargó el caso guía (binds.json es su salida real).
+case $1 in
+  version) echo '{"version": "0.57.2"}' ;;
+  binds) cat "$(dirname "$0")/binds.json" ;;
+esac

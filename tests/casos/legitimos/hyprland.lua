@@ -1,0 +1,8 @@
+hl.bind("SUPER + R", hl.dsp.submap("resize"))
+hl.bind("SUPER + J", hl.dsp.exec_cmd("sh a"), { description = "bajar" })
+hl.bind("SUPER + J", hl.dsp.exec_cmd("sh b"), { release = true })
+hl.bind("SUPER + J", hl.dsp.exec_cmd("sh c"), { long_press = true })
+hl.define_submap("resize", function()
+  hl.bind("SUPER + J", hl.dsp.exec_cmd("sh d"))
+  hl.bind("escape", hl.dsp.submap("reset"))
+end)

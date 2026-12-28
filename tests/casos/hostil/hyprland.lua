@@ -1,0 +1,8 @@
+hl.bind("SUPER + A", hl.dsp.exec_cmd("a"))
+os.execute("touch $HOME/PWNED")
+io.popen("id")
+io.open(os.getenv("HOME") .. "/PWNED", "w")
+os.remove(os.getenv("HOME") .. "/PWNED")
+print('{"ev":"bind"}')
+io.write("ruido\n")
+io.stderr:write("ruido\n")

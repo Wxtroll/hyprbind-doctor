@@ -1,0 +1,102 @@
+//! Motor de HyprBind Doctor: ejecuta la configuración de Hyprland aislada,
+//! anota sus atajos y clasifica los problemas. No muestra nada por pantalla.
+
+mod check;
+mod combo;
+mod command;
+mod live;
+mod privacy;
+mod query;
+mod sandbox;
+
+pub use check::{Diagnostic, Origin, Problem, Report, Severity, check};
+pub use combo::{Combo, ComboError, suggest_key};
+pub use command::program_exists;
+pub use live::{Live, LiveBind, live};
+pub use privacy::{Identity, anonymize};
+pub use query::{explain, free};
+pub use sandbox::{INSIDE, record, run_inside};
+
+use serde::Deserialize;
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+/// Una línea de un archivo de configuración.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Loc {
+    pub file: String,
+    pub line: i64,
+}
+
+/// Lo que hace un atajo. `kind` es el nombre dentro de `hl.dsp`, o `function`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Action {
+    pub kind: String,
+    pub arg: String,
+    pub extra: String,
+}
+
+/// Un atajo aceptado. `at` empieza en la línea que lo pidió y sigue con quién la llamó.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Bind {
+    pub id: u32,
+    pub keys: String,
+    pub submap: String,
+    pub flags: Vec<String>,
+    pub device: String,
+    pub desc: String,
+    pub action: Action,
+    pub at: Vec<Loc>,
+}
+
+/// Lo que ocurrió al ejecutar la configuración, en orden.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "ev", rename_all = "lowercase")]
+pub enum Event {
+    File { path: String, at: Vec<Loc> },
+    Bind(Bind),
+    Rejected { keys: String, at: Vec<Loc> },
+    Unbind { keys: String, submap: String, removed: Vec<u32>, by_handle: bool, wrapped: bool, at: Vec<Loc> },
+    Blocked { what: String, arg: String, at: Vec<Loc> },
+    Error { msg: String, at: Vec<Loc> },
+    Timeout { at: Vec<Loc> },
+    End,
+}
+
+/// Motivo por el que no se pudo hacer el análisis.
+#[derive(Debug)]
+pub enum Error {
+    /// Solo existe `hyprland.conf`, el formato que Hyprland 0.57 eliminó.
+    LegacyOnly(PathBuf),
+    /// No hay `hyprland.lua` en esa carpeta.
+    NoConfig(PathBuf),
+    /// bubblewrap no está instalado o no pudo crear el aislamiento.
+    Sandbox(String),
+    /// `hyprctl` falló o dio algo que no se entiende.
+    Hyprctl(String),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::LegacyOnly(path) => write!(f, "legacy config only: {}", path.display()),
+            Self::NoConfig(dir) => write!(f, "no hyprland.lua in {}", dir.display()),
+            Self::Sandbox(detail) => write!(f, "sandbox: {detail}"),
+            Self::Hyprctl(detail) => write!(f, "hyprctl: {detail}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// Busca `hyprland.lua` en la carpeta de configuración de Hyprland.
+pub fn find_config(dir: &Path) -> Result<PathBuf, Error> {
+    let (lua, conf) = (dir.join("hyprland.lua"), dir.join("hyprland.conf"));
+    if lua.is_file() {
+        Ok(lua)
+    } else if conf.is_file() {
+        Err(Error::LegacyOnly(conf))
+    } else {
+        Err(Error::NoConfig(dir.to_owned()))
+    }
+}

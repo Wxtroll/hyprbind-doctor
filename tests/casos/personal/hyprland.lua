@@ -1,0 +1,5 @@
+hl.bind("SUPER + A", hl.dsp.exec_cmd("curl -H 'Authorization: tok3n' http://ejemplo"), { description = "d3scripcion" })
+hl.bind("SUPER + A", hl.dsp.exec_cmd(os.getenv("HOME") .. "/bin/subir --clave=tok3n"))
+hl.bind("SUPER + A", hl.dsp.exec_cmd("CLAVE=tok3n subir"))
+hl.bind("SUPER + B", hl.dsp.exec_cmd("/mnt/disco-de-zutano/privado/subir tok3n"))
+error("no se pudo entrar con tok3n")

@@ -1,0 +1,5 @@
+hl.bind("SUPER + A", hl.dsp.exec_cmd("programa-que-no-existe --opcion"))
+hl.bind("SUPER + B", hl.dsp.exec_cmd("sh -c 'a | b'"))
+hl.bind("SUPER + C", hl.dsp.exec_cmd("grim - | wl-copy"))
+hl.bind("SUPER + D", hl.dsp.exec_cmd("$TERMINAL"))
+hl.bind("SUPER + E", function() end)

@@ -1,0 +1,6 @@
+hl.bind("SUPER + A", hl.dsp.exec_cmd("uno"))
+hl.bind("SUPER + A", hl.dsp.exec_cmd("dos"))
+hl.bind("SUPER + B", function() end)
+hl.bind("SUPER + B", function() hl.dsp.exec_cmd("x") end)
+hl.bind("SUPER + C", hl.dsp.exec_cmd("x", { workspace = 1 }))
+hl.bind("SUPER + C", hl.dsp.exec_cmd("x", { workspace = 2 }))
