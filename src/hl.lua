@@ -209,8 +209,9 @@ io.open = function(p, mode)
   if type(mode) == "string" and mode:match("[wa+]") then return blocked("io.open")(p) end
   return real_open(p, mode)
 end
-local null = real_open("/dev/null", "w")
-io.output(null)
+-- Un archivo que acepta todo y no escribe nada.
+local null = setmetatable({}, { __index = function() return function(self) return self end end })
+io.output = function(p) if p then blocked("io.output")(p) end; return null end
 io.stdout, io.stderr = null, null
 io.write = function() return null end
 print = function() end

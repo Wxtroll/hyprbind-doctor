@@ -52,6 +52,7 @@ impl Identity {
             "exec_cmd" | "exec_raw" => program(&action.arg).map_or("...".to_owned(), |name| self.path(name)),
             _ => String::new(),
         };
+        action.kind = self.text(&action.kind);
         action.arg = shown;
         action.extra.clear();
     }

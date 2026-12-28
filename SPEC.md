@@ -42,7 +42,7 @@ Los códigos valen igual para `explain`, limitados a esa combinación. `free` de
 **Misma combinación:** mismos modificadores (sin importar orden, mayúsculas ni alias como `MOD4` y `SUPER`) y misma tecla.
 **Mismas condiciones:** mismo submapa, mismas opciones (soltar, pulsación larga, etc.) y mismos dispositivos.
 
-**Aislamiento:** sin red, disco en solo lectura, `/run` y `/tmp` vacíos (sin sockets de la sesión), entorno limpio, sin módulos nativos de Lua, 8 segundos (5 si es un bucle en Lua) y 512 MB como máximo. `os.execute`, `io.popen` y la escritura de archivos no hacen nada y quedan anotados. Quien garantiza el aislamiento es bubblewrap: los bloqueos de Lua se pueden esquivar con `debug`. Si el proceso ignora sus límites, se corta desde fuera a los 10 segundos. Sin bubblewrap no se ejecuta nada: avisa y sale con 2.
+**Aislamiento:** sin red, disco en solo lectura, `/run` y `/tmp` vacíos (sin sockets de la sesión), entorno limpio, sin módulos nativos de Lua, 8 segundos (5 si es un bucle en Lua) y 512 MB como máximo. `os.execute`, `io.popen` y la escritura de archivos no hacen nada y quedan anotados. Quien garantiza el aislamiento es el sistema, no Lua, cuyos bloqueos se pueden esquivar con `debug`: bubblewrap, y Landlock para impedir escribir y ejecutar incluso en tuberías con nombre, que un disco en solo lectura no protege. Si el proceso ignora sus límites, se corta desde fuera a los 10 segundos. Sin bubblewrap o sin Landlock no se ejecuta nada: avisa y sale con 2.
 
 ## Diagnósticos
 

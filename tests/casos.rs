@@ -1,6 +1,8 @@
 //! Ejecuta cada configuración de ejemplo con el aislamiento real.
 
 use hyprbind_doctor::{Event, LiveBind, Problem, Report, Severity, check, find_config, record};
+use std::io::Read;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -275,4 +277,35 @@ fn forged_events_do_not_crash() {
     // Una configuración puede llegar a escribir eventos por su cuenta.
     let rejected = Event::Rejected { keys: "SUPER + A".into(), at: Vec::new() };
     check(&[rejected, Event::End], None, &|_| true);
+}
+
+#[test]
+fn config_cannot_write_to_a_waiting_program() {
+    // Una tubería con nombre admite escritura aunque el disco esté en solo lectura, y otro
+    // programa podría obedecer lo que le llegue por ella.
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("tuberia");
+    std::fs::create_dir_all(&dir).unwrap();
+    let pipe = dir.join("orden");
+    let _ = std::fs::remove_file(&pipe);
+    assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+    let config = dir.join("hyprland.lua");
+    // La segunda forma recupera el `io.open` original, sin los bloqueos de Lua.
+    let attack = r#"
+        local pipe = debug.getinfo(1, "S").source:match("^@(.*)/") .. "/orden"
+        pcall(function() io.output(pipe):write("ataque"):flush() end)
+        local _, open = debug.getupvalue(io.open, 3)
+        assert(open ~= io.open and debug.getinfo(open, "S").what == "C", "no es la original")
+        local file = open(pipe, "w")
+        if file then file:write("ataque"):flush() end
+    "#;
+    std::fs::write(&config, attack).unwrap();
+
+    const O_NONBLOCK: i32 = 0o4000;
+    let mut reader = std::fs::OpenOptions::new().read(true).custom_flags(O_NONBLOCK).open(&pipe).unwrap();
+    let events = record(&config, Path::new(env!("CARGO_BIN_EXE_hyprbind-doctor"))).unwrap();
+    assert!(!events.iter().any(|e| matches!(e, Event::Error { .. })), "{events:?}");
+    let mut received = Vec::new();
+    let _ = reader.read_to_end(&mut received);
+    assert!(received.is_empty(), "{}", String::from_utf8_lossy(&received));
+    assert!(events.iter().any(|e| matches!(e, Event::Blocked { what, .. } if what == "io.output")), "{events:?}");
 }

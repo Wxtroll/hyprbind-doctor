@@ -3,6 +3,7 @@
 
 use crate::{Combo, Error, Event};
 use mlua::{HookTriggers, Lua};
+use std::ffi::c_long;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio, exit};
@@ -109,8 +110,32 @@ fn write_line(line: &[u8]) {
     }
 }
 
+unsafe extern "C" {
+    fn syscall(number: c_long, ...) -> c_long;
+}
+
+/// Prohíbe a este proceso escribir, crear, borrar y ejecutar, con Landlock.
+///
+/// Un disco en solo lectura no basta: las tuberías con nombre admiten escritura igualmente,
+/// y al otro lado puede haber un programa que obedezca lo que reciba.
+fn deny_writes() -> std::io::Result<()> {
+    // Los números son los mismos en todas las arquitecturas.
+    const CREATE_RULESET: c_long = 444;
+    const RESTRICT_SELF: c_long = 446;
+    // Los 13 permisos de la primera versión de Landlock, menos leer archivos y carpetas.
+    let denied: u64 = 0x1fff & !0b1100;
+    // SAFETY: el núcleo solo lee los 8 bytes de `denied`, que sigue vivo durante la llamada.
+    let rules = unsafe { syscall(CREATE_RULESET, &raw const denied, size_of_val(&denied), 0 as c_long) };
+    // SAFETY: esta llamada solo recibe números. Si la anterior falló, esta también falla.
+    if unsafe { syscall(RESTRICT_SELF, rules, 0 as c_long) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 /// Punto de entrada dentro del aislamiento. No llamar fuera de él: ejecuta `config`.
 pub fn run_inside(config: &str) -> mlua::Result<()> {
+    deny_writes().map_err(|e| mlua::Error::runtime(format!("Landlock: {e}")))?;
     std::thread::spawn(|| {
         std::thread::sleep(TOTAL_LIMIT);
         write_line(br#"{"ev":"timeout","at":[]}"#);
