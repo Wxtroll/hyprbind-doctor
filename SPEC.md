@@ -138,7 +138,7 @@ cargo fmt --check
 15. El informe no contiene el usuario, rutas personales ni argumentos de comandos.
 16. Pruebas, clippy y formato pasan, y se enseña la salida.
 
-La fase 0 ya comprobó con el prototipo la detección de los puntos 1 a 7, 10 y 14, y los bloqueos del 11. El 8 se vio en Hyprland real, pero el simulador aún no lo detecta. El resto está sin probar.
+Todos están comprobados: del 1 al 13 y el 15, con pruebas automáticas; el 14, a mano con la configuración real.
 
 ## Límites conocidos
 
