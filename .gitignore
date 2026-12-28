@@ -2,3 +2,6 @@
 /.cargo-home
 # Pruebas de la fase 0, para tirar
 /prototipo
+/aur/*
+!/aur/PKGBUILD
+!/aur/LICENSE

@@ -42,18 +42,20 @@ Los mensajes salen en español si tu sistema está en español; si no, en inglé
 
 No necesita root ni red.
 
-## Instalar desde el código
+## Instalar
 
-En Arch Linux:
+En Arch Linux y derivadas, construye el paquete e instálalo con pacman:
 
 ```bash
-sudo pacman -S --needed base-devel rust lua libxkbcommon bubblewrap
+git clone https://github.com/Wxtroll/hyprbind-doctor
 ```
 ```bash
-cargo build --release --locked
+cd hyprbind-doctor/aur && makepkg -si
 ```
 
-El programa queda en `target/release/hyprbind-doctor`.
+Todavía no está en AUR. Para quitarlo: `sudo pacman -Rns hyprbind-doctor`.
+
+Para construir solo el programa, con `rust`, `lua`, `libxkbcommon`, `bubblewrap` y `base-devel` instalados, usa `cargo build --release --locked`. Queda en `target/release/hyprbind-doctor`.
 
 ## ¿Es seguro?
 

@@ -42,18 +42,20 @@ Messages are in Spanish if your locale is, and in English otherwise.
 
 It does not need root or network access.
 
-## Install from source
+## Install
 
-On Arch Linux:
+On Arch Linux and derivatives, build the package and install it with pacman:
 
 ```bash
-sudo pacman -S --needed base-devel rust lua libxkbcommon bubblewrap
+git clone https://github.com/Wxtroll/hyprbind-doctor
 ```
 ```bash
-cargo build --release --locked
+cd hyprbind-doctor/aur && makepkg -si
 ```
 
-The program is `target/release/hyprbind-doctor`.
+It is not in the AUR yet. To remove it: `sudo pacman -Rns hyprbind-doctor`.
+
+To build only the program, with `rust`, `lua`, `libxkbcommon`, `bubblewrap` and `base-devel` installed, run `cargo build --release --locked`. It ends up in `target/release/hyprbind-doctor`.
 
 ## Is it safe?
 
