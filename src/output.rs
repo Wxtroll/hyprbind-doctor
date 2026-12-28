@@ -1,7 +1,7 @@
 //! Presentación de un análisis: texto para personas y JSON para scripts.
 
 use crate::text::{self, Lang};
-use hyprbind_doctor::{Bind, Combo, Diagnostic, Loc, Origin, Problem, Report, Severity};
+use hyprbind_doctor::{Action, Bind, Combo, Diagnostic, Loc, Problem, Report, Severity};
 use serde::Serialize;
 use std::fmt::Write;
 
@@ -75,7 +75,7 @@ struct BindView {
 #[derive(Serialize)]
 struct DiagnosticView {
     code: &'static str,
-    severity: &'static str,
+    severity: Severity,
     combo: String,
     submap: String,
     message: String,
@@ -96,13 +96,13 @@ fn place(loc: &Loc) -> String {
     format!("{}:{}", loc.file, loc.line)
 }
 
-fn location(origin: &Origin, lang: Lang) -> Option<Location> {
-    let (first, rest) = origin.at.split_first()?;
+fn location(at: &[Loc], action: Option<&Action>, lang: Lang) -> Option<Location> {
+    let (first, rest) = at.split_first()?;
     Some(Location {
         file: first.file.clone(),
         line: first.line,
         loaded_from: rest.iter().map(place).collect(),
-        action: origin.action.as_ref().map(|a| text::action(a, lang)),
+        action: action.map(|a| text::action(a, lang)),
     })
 }
 
@@ -113,23 +113,19 @@ fn bind_view(bind: &Bind, lang: Lang) -> BindView {
         flags: bind.flags.clone(),
         action: text::action(&bind.action, lang),
         description: bind.desc.clone(),
-        location: location(&Origin { at: bind.at.clone(), action: None }, lang),
+        location: location(&bind.at, None, lang),
     }
 }
 
 fn diagnostic_view(diagnostic: &Diagnostic, lang: Lang) -> DiagnosticView {
     DiagnosticView {
         code: diagnostic.code(),
-        severity: match diagnostic.severity() {
-            Severity::Error => "error",
-            Severity::Warning => "warning",
-            Severity::Info => "info",
-        },
+        severity: diagnostic.severity(),
         combo: diagnostic.combo.clone(),
         submap: diagnostic.submap.clone(),
         message: text::message(diagnostic, lang),
         suggestion: text::suggestion(diagnostic, lang),
-        locations: diagnostic.origins.iter().filter_map(|o| location(o, lang)).collect(),
+        locations: diagnostic.origins.iter().filter_map(|o| location(&o.at, o.action.as_ref(), lang)).collect(),
     }
 }
 
@@ -175,31 +171,19 @@ fn check(out: &mut String, report: &Report, context: &Context) -> std::fmt::Resu
     let lang = context.lang;
     let summary = Summary::new(report);
     writeln!(out, "{}", context.config)?;
-    write!(
-        out,
-        "{} {}",
-        summary.binds,
-        if summary.binds == 1 { lang.pick("atajo", "bind") } else { lang.pick("atajos", "binds") }
-    )?;
-    let version = context.hyprland.version.as_deref().unwrap_or_default();
-    match (context.hyprland.running, context.hyprland.matches) {
-        (true, Some(true)) => {
-            write!(out, "{} {version}", lang.pick(", los mismos que en Hyprland", ", the same as in Hyprland"))?;
-        }
-        (true, Some(false)) => {
-            write!(out, "{} {version}", lang.pick(", distintos de los de Hyprland", ", not the same as in Hyprland"))?;
-        }
-        (true, None) => write!(out, "{}", lang.pick(", sin comparar con Hyprland", ", not compared with Hyprland"))?,
-        (false, _) => write!(
-            out,
-            "{}",
-            lang.pick(
-                ". Hyprland está cerrado: solo se analizan los archivos",
-                ". Hyprland is closed: only the files are checked"
-            )
-        )?,
-    }
-    writeln!(out)?;
+    let binds = if summary.binds == 1 { lang.pick("atajo", "bind") } else { lang.pick("atajos", "binds") };
+    let hyprland = &context.hyprland;
+    let compared = match hyprland.matches {
+        Some(true) => lang.pick(", los mismos que en Hyprland ", ", the same as in Hyprland "),
+        Some(false) => lang.pick(", distintos de los de Hyprland ", ", not the same as in Hyprland "),
+        None if hyprland.running => lang.pick(", sin comparar con Hyprland", ", not compared with Hyprland"),
+        None => lang.pick(
+            ". Hyprland está cerrado: solo se analizan los archivos",
+            ". Hyprland is closed: only the files are checked",
+        ),
+    };
+    let version = hyprland.version.as_deref().filter(|_| hyprland.matches.is_some()).unwrap_or_default();
+    writeln!(out, "{} {binds}{compared}{version}", summary.binds)?;
 
     let (notes, problems): (Vec<_>, Vec<_>) = report.diagnostics.iter().partition(|d| d.severity() == Severity::Info);
     for diagnostic in problems {
@@ -233,7 +217,7 @@ fn problem(out: &mut String, diagnostic: &Diagnostic, lang: Lang) -> std::fmt::R
     }
     writeln!(out, "{}", text::message(diagnostic, lang))?;
     for origin in &diagnostic.origins {
-        origin_lines(out, &origin.at, origin.action.as_ref().map(|a| text::action(a, lang)).as_deref(), lang)?;
+        origin_lines(out, &origin.at, origin.action.as_ref(), lang)?;
     }
     if let Some(suggestion) = text::suggestion(diagnostic, lang) {
         writeln!(out, "  → {suggestion}")?;
@@ -242,11 +226,11 @@ fn problem(out: &mut String, diagnostic: &Diagnostic, lang: Lang) -> std::fmt::R
 }
 
 /// La línea implicada, lo que hace y quién la cargó.
-fn origin_lines(out: &mut String, at: &[Loc], action: Option<&str>, lang: Lang) -> std::fmt::Result {
+fn origin_lines(out: &mut String, at: &[Loc], action: Option<&Action>, lang: Lang) -> std::fmt::Result {
     let Some((first, rest)) = at.split_first() else { return Ok(()) };
     write!(out, "  {}", place(first))?;
     if let Some(action) = action {
-        write!(out, "  {action}")?;
+        write!(out, "  {}", text::action(action, lang))?;
     }
     writeln!(out)?;
     if !rest.is_empty() {
@@ -293,11 +277,7 @@ fn explain(out: &mut String, report: &Report, keys: &str, lang: Lang) -> std::fm
         writeln!(out, "{combo}")?;
     }
     for bind in &report.binds {
-        let submap = if bind.submap.is_empty() {
-            None
-        } else {
-            Some(format!("{}: {}", lang.pick("submapa", "submap"), bind.submap))
-        };
+        let submap = (!bind.submap.is_empty()).then(|| format!("{}: {}", lang.pick("submapa", "submap"), bind.submap));
         let flags = (!bind.flags.is_empty()).then(|| bind.flags.join(", "));
         let conditions: Vec<_> = [submap, flags].into_iter().flatten().collect();
         writeln!(out)?;
@@ -307,7 +287,7 @@ fn explain(out: &mut String, report: &Report, keys: &str, lang: Lang) -> std::fm
         if !bind.desc.is_empty() {
             writeln!(out, "  {}", bind.desc)?;
         }
-        origin_lines(out, &bind.at, Some(&text::action(&bind.action, lang)), lang)?;
+        origin_lines(out, &bind.at, Some(&bind.action), lang)?;
     }
     let repeated =
         report.diagnostics.iter().any(|d| matches!(d.problem, Problem::Duplicate { .. } | Problem::Conflict));

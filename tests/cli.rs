@@ -79,6 +79,25 @@ fn guide_case_is_an_error_when_hyprland_has_it_loaded() {
 }
 
 #[test]
+fn unresponsive_hyprland_is_not_reported_as_closed() {
+    let run = |args: &[&str]| {
+        let home = home("sin-respuesta", &["bucle/hyprland.lua"]);
+        app("es")
+            .env("HOME", home)
+            .env_remove("XDG_CONFIG_HOME")
+            .env("HYPRLAND_INSTANCE_SIGNATURE", "nada")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let output = run(&[]);
+    assert!(stderr(&output).contains("No se pudo preguntar a Hyprland"), "{}", stderr(&output));
+    assert!(stdout(&output).contains("sin comparar con Hyprland"), "{}", stdout(&output));
+    let value: Value = serde_json::from_slice(&run(&["--json"]).stdout).unwrap();
+    assert_eq!(value["hyprland"], serde_json::json!({ "running": true, "version": null, "matches": null }));
+}
+
+#[test]
 fn exit_codes_follow_the_spec() {
     for (name, code) in
         [("bucle", 0), ("legitimos", 0), ("envoltorio", 0), ("unbind", 1), ("enter", 1), ("sintaxis", 2)]

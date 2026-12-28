@@ -18,7 +18,6 @@ pub use query::{explain, free};
 pub use sandbox::{INSIDE, record, run_inside};
 
 use serde::Deserialize;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 /// Una línea de un archivo de configuración.
@@ -75,19 +74,6 @@ pub enum Error {
     /// `hyprctl` falló o dio algo que no se entiende.
     Hyprctl(String),
 }
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::LegacyOnly(path) => write!(f, "legacy config only: {}", path.display()),
-            Self::NoConfig(dir) => write!(f, "no hyprland.lua in {}", dir.display()),
-            Self::Sandbox(detail) => write!(f, "sandbox: {detail}"),
-            Self::Hyprctl(detail) => write!(f, "hyprctl: {detail}"),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
 
 /// Busca `hyprland.lua` en la carpeta de configuración de Hyprland.
 pub fn find_config(dir: &Path) -> Result<PathBuf, Error> {

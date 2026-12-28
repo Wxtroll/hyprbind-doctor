@@ -92,7 +92,7 @@ Los códigos valen igual para `explain`, limitados a esa combinación. `free` de
 }
 ```
 
-`code`, `severity` (`error`, `warning`, `info`) y los nombres de campo no cambian con el idioma. Añadir campos no sube `schema`; quitarlos o cambiarlos, sí. `explain` añade `binds` y `free` añade `free`. En los dos, `summary` y `diagnostics` se limitan a lo que se preguntó; en `free`, solo a si la configuración no se leyó entera. `version` es `null` si Hyprland está cerrado, y `matches`, si no se comparó.
+`code`, `severity` (`error`, `warning`, `info`) y los nombres de campo no cambian con el idioma. Añadir campos no sube `schema`; quitarlos o cambiarlos, sí. `explain` añade `binds` y `free` añade `free`. En los dos, `summary` y `diagnostics` se limitan a lo que se preguntó; en `free`, solo a si la configuración no se leyó entera. `version` es `null` si Hyprland está cerrado o no responde (en ese caso, `running` es `true`), y `matches`, si no se comparó.
 
 ## Informe para foros
 

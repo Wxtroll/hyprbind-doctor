@@ -65,10 +65,13 @@ fn run(args: Vec<std::ffi::OsString>, lang: Lang) -> Result<(String, u8), String
     };
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let events = record(&config, &exe).map_err(failure)?;
-    let live = live().unwrap_or_else(|error| {
-        eprintln!("hyprbind-doctor: {}", text::failure(&error, lang));
-        None
-    });
+    let (running, live) = match live() {
+        Ok(live) => (live.is_some(), live),
+        Err(error) => {
+            eprintln!("hyprbind-doctor: {}", text::failure(&error, lang));
+            (true, None)
+        }
+    };
     let binds = live.as_ref().filter(|_| compare).map(|l| l.binds.as_slice());
     let mut report = check(&events, binds, &program_exists);
 
@@ -76,11 +79,7 @@ fn run(args: Vec<std::ffi::OsString>, lang: Lang) -> Result<(String, u8), String
         lang,
         home: home.clone(),
         config: config.display().to_string(),
-        hyprland: Hyprland {
-            running: live.is_some(),
-            version: live.as_ref().map(|l| l.version.clone()),
-            matches: report.matches,
-        },
+        hyprland: Hyprland { running, version: live.as_ref().map(|l| l.version.clone()), matches: report.matches },
     };
     let view = match &options.command {
         Command::Explain(keys) => {
@@ -106,9 +105,7 @@ fn run(args: Vec<std::ffi::OsString>, lang: Lang) -> Result<(String, u8), String
     };
     let mut header = String::new();
     if options.command == Command::Report {
-        let user = std::env::var("USER").ok().filter(|user| !user.is_empty());
-        let user = user.unwrap_or_else(|| home.rsplit('/').next().unwrap_or_default().to_owned());
-        let who = Identity { home, user };
+        let who = identity(home);
         context.config = who.path(&context.config);
         report = anonymize(report, &who);
         header = concat!("hyprbind-doctor ", env!("CARGO_PKG_VERSION"), "\n").to_owned();
@@ -122,6 +119,13 @@ fn run(args: Vec<std::ffi::OsString>, lang: Lang) -> Result<(String, u8), String
         header + &output::text(&report, &view, &context)
     };
     Ok((output, code))
+}
+
+/// Quién usa la app. Sin la variable `USER`, vale el nombre de su carpeta personal.
+fn identity(home: String) -> Identity {
+    let user = std::env::var("USER").ok().filter(|user| !user.is_empty());
+    let user = user.unwrap_or_else(|| home.rsplit('/').next().unwrap_or_default().to_owned());
+    Identity { home, user }
 }
 
 fn config_dir(home: &str) -> PathBuf {

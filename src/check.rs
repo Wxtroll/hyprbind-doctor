@@ -3,9 +3,11 @@
 use crate::combo::{Combo, ComboError, suggest_key};
 use crate::command::program;
 use crate::{Action, Bind, Event, LiveBind, Loc};
+use serde::Serialize;
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Severity {
     Error,
     Warning,
