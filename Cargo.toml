@@ -2,7 +2,9 @@
 name = "hyprbind-doctor"
 version = "0.1.0"
 edition = "2024"
-description = "Explica por qué un atajo de Hyprland no hace lo que debería"
+description = "Explains why a Hyprland keybind does not do what it should"
+license = "MIT"
+repository = "https://github.com/Wxtroll/hyprbind-doctor"
 publish = false
 
 [dependencies]
