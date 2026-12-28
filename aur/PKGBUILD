@@ -10,7 +10,7 @@ url='https://github.com/Wxtroll/hyprbind-doctor'
 license=('MIT')
 makedepends=('cargo' 'gtk4' 'libadwaita' 'libxkbcommon' 'lua')
 source=("$pkgbase-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('a5de4a5974f012ee957fab30686aa50da47e638f5202384efc6e129f7e0d5ee7')
 
 prepare() {
   cd "$pkgbase-$pkgver"
