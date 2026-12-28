@@ -4,16 +4,18 @@ mod cli;
 mod output;
 mod text;
 
-use cli::{Command, UsageError};
+use cli::Command;
 use hyprbind_doctor::{
-    Combo, ComboError, Error, INSIDE, Identity, Report, Severity, anonymize, check, explain, find_config, free, live,
-    program_exists, record, run_inside, suggest_key,
+    Error, INSIDE, Identity, Report, Severity, anonymize, check, explain, find_config, free, live, program_exists,
+    record, run_inside,
 };
 use output::{Context, Hyprland, View};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use text::Lang;
+
+const VERSION: &str = concat!("hyprbind-doctor ", env!("CARGO_PKG_VERSION"), "\n");
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
@@ -45,10 +47,10 @@ fn main() -> ExitCode {
 
 /// Devuelve lo que hay que mostrar y el código de salida, o el motivo por el que no se pudo analizar.
 fn run(args: Vec<std::ffi::OsString>, lang: Lang) -> Result<(String, u8), String> {
-    let options = cli::parse(args).map_err(|e| usage(&e, lang))?;
+    let options = cli::parse(args).map_err(|e| text::usage(&e, lang))?;
     match options.command {
         Command::Help => return Ok((text::help(lang).to_owned(), 0)),
-        Command::Version => return Ok((concat!("hyprbind-doctor ", env!("CARGO_PKG_VERSION"), "\n").to_owned(), 0)),
+        Command::Version => return Ok((VERSION.to_owned(), 0)),
         _ => {}
     }
 
@@ -81,14 +83,10 @@ fn run(args: Vec<std::ffi::OsString>, lang: Lang) -> Result<(String, u8), String
         config: config.display().to_string(),
         hyprland: Hyprland { running, version: live.as_ref().map(|l| l.version.clone()), matches: report.matches },
     };
+    let mut header = "";
     let view = match &options.command {
         Command::Explain(keys) => {
-            report = explain(report, keys);
-            if let Err(error) = Combo::parse(keys)
-                && report.diagnostics.is_empty()
-            {
-                return Err(wrong_combo(&error, lang));
-            }
+            report = explain(report, keys).map_err(|e| text::wrong_combo(&e, lang))?;
             View::Explain(keys)
         }
         Command::Free(modifiers) => {
@@ -101,22 +99,25 @@ fn run(args: Vec<std::ffi::OsString>, lang: Lang) -> Result<(String, u8), String
             report.diagnostics.retain(|d| d.problem.is_incomplete());
             View::Free(modifiers, combos)
         }
+        Command::Report => {
+            let who = identity(home);
+            context.config = who.path(&context.config);
+            report = anonymize(report, &who);
+            header = VERSION;
+            eprintln!(
+                "{}",
+                lang.pick("Repasa el informe antes de publicarlo.", "Read the report before you publish it.")
+            );
+            View::Check
+        }
         _ => View::Check,
     };
-    let mut header = String::new();
-    if options.command == Command::Report {
-        let who = identity(home);
-        context.config = who.path(&context.config);
-        report = anonymize(report, &who);
-        header = concat!("hyprbind-doctor ", env!("CARGO_PKG_VERSION"), "\n").to_owned();
-        eprintln!("{}", lang.pick("Repasa el informe antes de publicarlo.", "Read the report before you publish it."));
-    }
 
     let code = exit_code(&report);
     let output = if options.json {
         output::json(&report, &view, &context).map_err(|e| e.to_string())?
     } else {
-        header + &output::text(&report, &view, &context)
+        header.to_owned() + &output::text(&report, &view, &context)
     };
     Ok((output, code))
 }
@@ -141,24 +142,4 @@ fn exit_code(report: &Report) -> u8 {
     } else {
         1
     }
-}
-
-fn usage(error: &UsageError, lang: Lang) -> String {
-    let problem = match error {
-        UsageError::Unknown(what) => {
-            lang.pick(format!("no entiendo \"{what}\""), format!("unknown argument \"{what}\""))
-        }
-        UsageError::Missing(what) => lang.pick(format!("falta el valor de {what}"), format!("{what} needs a value")),
-    };
-    format!("{problem}\n{}", lang.pick("Consulta hyprbind-doctor --help", "See hyprbind-doctor --help"))
-}
-
-fn wrong_combo(error: &ComboError, lang: Lang) -> String {
-    let mut text = text::combo_error(error, lang);
-    if let ComboError::UnknownKey(key) = error
-        && let Some(right) = suggest_key(key)
-    {
-        text += &lang.pick(format!(". Se llama {right}"), format!(". It is called {right}"));
-    }
-    text
 }

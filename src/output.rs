@@ -92,6 +92,11 @@ struct Location {
     action: Option<String>,
 }
 
+/// La combinación escrita siempre igual, o el texto original si no es válida.
+fn normalized(keys: &str) -> String {
+    Combo::parse(keys).map_or_else(|_| keys.to_owned(), |c| c.to_string())
+}
+
 fn place(loc: &Loc) -> String {
     format!("{}:{}", loc.file, loc.line)
 }
@@ -108,7 +113,7 @@ fn location(at: &[Loc], action: Option<&Action>, lang: Lang) -> Option<Location>
 
 fn bind_view(bind: &Bind, lang: Lang) -> BindView {
     BindView {
-        combo: Combo::parse(&bind.keys).map_or_else(|_| bind.keys.clone(), |c| c.to_string()),
+        combo: normalized(&bind.keys),
         submap: bind.submap.clone(),
         flags: bind.flags.clone(),
         action: text::action(&bind.action, lang),
@@ -187,7 +192,6 @@ fn check(out: &mut String, report: &Report, context: &Context) -> std::fmt::Resu
 
     let (notes, problems): (Vec<_>, Vec<_>) = report.diagnostics.iter().partition(|d| d.severity() == Severity::Info);
     for diagnostic in problems {
-        writeln!(out)?;
         problem(out, diagnostic, lang)?;
     }
     note_lists(out, &notes, lang)?;
@@ -207,7 +211,7 @@ fn check(out: &mut String, report: &Report, context: &Context) -> std::fmt::Resu
 }
 
 fn problem(out: &mut String, diagnostic: &Diagnostic, lang: Lang) -> std::fmt::Result {
-    write!(out, "{}  ", text::severity(diagnostic.severity(), lang))?;
+    write!(out, "\n{}  ", text::severity(diagnostic.severity(), lang))?;
     if !diagnostic.combo.is_empty() {
         write!(out, "{}", diagnostic.combo)?;
         if !diagnostic.submap.is_empty() {
@@ -248,25 +252,23 @@ fn note_lists(out: &mut String, notes: &[&Diagnostic], lang: Lang) -> std::fmt::
         places.dedup(); // el mismo atajo, cargado varias veces
         places.join(" → ")
     };
-    for kind in [Problem::DuplicateCleaned, Problem::Unverifiable] {
-        let same: Vec<_> = notes.iter().filter(|d| d.problem == kind).collect();
+    let grouped = [Problem::DuplicateCleaned, Problem::Unverifiable];
+    for kind in &grouped {
+        let same: Vec<_> = notes.iter().filter(|d| d.problem == *kind).collect();
         let Some(first) = same.first() else { continue };
         writeln!(out, "\n{note}  {} ({})", text::message(first, lang), same.len())?;
         for diagnostic in same {
             writeln!(out, "  {}  {}", diagnostic.combo, places(diagnostic))?;
         }
     }
-    for diagnostic in notes.iter().filter(|d| matches!(d.problem, Problem::FileLoadedTwice { .. })) {
-        writeln!(out, "\n{note}  {}", text::message(diagnostic, lang))?;
-        for origin in &diagnostic.origins {
-            origin_lines(out, &origin.at, None, lang)?;
-        }
+    for diagnostic in notes.iter().filter(|d| !grouped.contains(&d.problem)) {
+        problem(out, diagnostic, lang)?;
     }
     Ok(())
 }
 
 fn explain(out: &mut String, report: &Report, keys: &str, lang: Lang) -> std::fmt::Result {
-    let combo = Combo::parse(keys).map_or_else(|_| keys.to_owned(), |c| c.to_string());
+    let combo = normalized(keys);
     if report.binds.is_empty() {
         writeln!(
             out,
@@ -299,7 +301,6 @@ fn explain(out: &mut String, report: &Report, keys: &str, lang: Lang) -> std::fm
         writeln!(out, "\n{text}")?;
     }
     for diagnostic in &report.diagnostics {
-        writeln!(out)?;
         problem(out, diagnostic, lang)?;
     }
     Ok(())
@@ -317,7 +318,6 @@ fn free(out: &mut String, report: &Report, modifiers: &str, combos: &[Combo], la
     );
     writeln!(out, "\n{warning}")?;
     for diagnostic in &report.diagnostics {
-        writeln!(out)?;
         problem(out, diagnostic, lang)?;
     }
     Ok(())

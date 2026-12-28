@@ -50,8 +50,9 @@ const SIDED: [(&str, u32); 10] = [
     ("SUPER_R", 64),
 ];
 
-fn mask(table: &[(&str, u32)], token: &str) -> Option<u32> {
-    table.iter().find(|(name, _)| name.eq_ignore_ascii_case(token)).map(|&(_, mask)| mask)
+/// Busca un nombre en una tabla sin distinguir mayúsculas.
+fn lookup<T: Copy>(table: &[(&str, T)], name: &str) -> Option<T> {
+    table.iter().find(|(known, _)| known.eq_ignore_ascii_case(name)).map(|&(_, value)| value)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -115,7 +116,7 @@ impl Combo {
         let mut combo = Self { mods: 0, keys: Vec::new(), names: Vec::new() };
         let (mut events, mut ordinary) = (0, 0);
         for token in tokens {
-            let (plain, sided) = (mask(&MODIFIERS, token), mask(&SIDED, token));
+            let (plain, sided) = (lookup(&MODIFIERS, token), lookup(&SIDED, token));
             if let Some(mask) = plain.or(sided) {
                 if events + ordinary > 0 {
                     return Err(ComboError::ModifierAfterKey(token.to_owned()));
@@ -146,7 +147,7 @@ impl Combo {
 
     /// Como `parse`, pero admite espacios en lugar de `+` ("SUPER SHIFT + S").
     pub(crate) fn parse_lenient(text: &str) -> Option<Self> {
-        Self::parse(&text.replace('+', " ").split_whitespace().collect::<Vec<_>>().join("+")).ok()
+        Self::parse(&text.replace(char::is_whitespace, "+")).ok()
     }
 
     /// Las teclas, sin los modificadores.
@@ -156,7 +157,7 @@ impl Combo {
 
     /// Interpreta solo modificadores, como "SUPER + SHIFT", y devuelve su máscara.
     pub(crate) fn parse_modifiers(text: &str) -> Option<u32> {
-        text.split('+').map(|token| mask(&MODIFIERS, token.trim())).try_fold(0, |all, mask| Some(all | mask?))
+        text.split('+').map(|token| lookup(&MODIFIERS, token.trim())).try_fold(0, |all, mask| Some(all | mask?))
     }
 
     /// La misma tecla con otros modificadores.
@@ -206,7 +207,7 @@ pub fn suggest_key(wrong: &str) -> Option<&'static str> {
         ("'", "apostrophe"),
         ("`", "grave"),
     ];
-    NAMES.iter().find(|(name, _)| name.eq_ignore_ascii_case(wrong)).map(|&(_, right)| right)
+    lookup(&NAMES, wrong)
 }
 
 #[cfg(test)]

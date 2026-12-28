@@ -48,17 +48,50 @@ pub struct Bind {
     pub at: Vec<Loc>,
 }
 
+impl Action {
+    /// El comando de shell que lanza, si lanza uno.
+    pub fn command(&self) -> Option<&str> {
+        matches!(self.kind.as_str(), "exec_cmd" | "exec_raw").then_some(self.arg.as_str())
+    }
+}
+
+impl Bind {
+    pub(crate) fn has(&self, flag: &str) -> bool {
+        self.flags.iter().any(|f| f == flag)
+    }
+}
+
 /// Lo que ocurrió al ejecutar la configuración, en orden.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "ev", rename_all = "lowercase")]
 pub enum Event {
-    File { path: String, at: Vec<Loc> },
+    File {
+        path: String,
+        at: Vec<Loc>,
+    },
     Bind(Bind),
-    Rejected { keys: String, at: Vec<Loc> },
-    Unbind { keys: String, submap: String, removed: Vec<u32>, by_handle: bool, wrapped: bool, at: Vec<Loc> },
-    Blocked { what: String, arg: String, at: Vec<Loc> },
-    Error { msg: String, at: Vec<Loc> },
-    Timeout { at: Vec<Loc> },
+    Rejected {
+        keys: String,
+        at: Vec<Loc>,
+    },
+    /// `handle` es el `id` del atajo, si se quitó con el objeto que devuelve `hl.bind`.
+    Unbind {
+        keys: String,
+        submap: String,
+        handle: Option<u32>,
+        wrapped: bool,
+        at: Vec<Loc>,
+    },
+    Blocked {
+        what: String,
+    },
+    Error {
+        msg: String,
+        at: Vec<Loc>,
+    },
+    Timeout {
+        at: Vec<Loc>,
+    },
     End,
 }
 

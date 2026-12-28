@@ -31,7 +31,6 @@ impl LiveBind {
 
     /// Cómo mostraría `hyprctl` un atajo de los archivos.
     pub(crate) fn expected(bind: &Bind, combo: &Combo) -> Self {
-        let flag = |name: &str| bind.flags.iter().any(|f| f == name);
         let name = combo.last_name();
         let keycode = name.strip_prefix("code:").and_then(|c| c.parse().ok());
         let catch_all = name == "catchall";
@@ -41,12 +40,12 @@ impl LiveBind {
             keycode: keycode.unwrap_or(0),
             catch_all,
             submap: bind.submap.clone(),
-            locked: flag("locked"),
-            mouse: flag("mouse"),
-            release: flag("release") || flag("click") || flag("drag"),
-            repeat: flag("repeating"),
-            long_press: flag("long_press"),
-            non_consuming: flag("non_consuming"),
+            locked: bind.has("locked"),
+            mouse: bind.has("mouse"),
+            release: bind.has("release") || bind.has("click") || bind.has("drag"),
+            repeat: bind.has("repeating"),
+            long_press: bind.has("long_press"),
+            non_consuming: bind.has("non_consuming"),
         }
         .normalized()
     }

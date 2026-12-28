@@ -112,7 +112,7 @@ fn same_keys_with_different_actions_are_a_conflict() {
 fn legitimate_repetitions_are_silent() {
     let report = analyze("legitimos");
     assert_eq!(problems(&report), Vec::<&Problem>::new());
-    assert_eq!(report.binds.len(), 6);
+    assert_eq!(report.binds.len(), 8);
 }
 
 #[test]

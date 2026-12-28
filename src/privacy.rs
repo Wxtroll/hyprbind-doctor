@@ -48,10 +48,8 @@ impl Identity {
 
     /// De un comando solo queda el programa, y de lo demás, el tipo de acción.
     fn action(&self, action: &mut Action) {
-        let shown = match action.kind.as_str() {
-            "exec_cmd" | "exec_raw" => program(&action.arg).map_or("...".to_owned(), |name| self.path(name)),
-            _ => String::new(),
-        };
+        let program = |command| program(command).map_or("...".to_owned(), |name| self.path(name));
+        let shown = action.command().map(program).unwrap_or_default();
         action.kind = self.text(&action.kind);
         action.arg = shown;
         action.extra.clear();

@@ -1,30 +1,34 @@
 //! Preguntas sobre un análisis ya hecho: qué hace una combinación y cuáles quedan libres.
 
-use crate::{Bind, Combo, Report};
+use crate::{Bind, Combo, ComboError, Report};
 
-/// Si `bind` se activa al pulsar `combo`, en el submapa que sea.
-fn answers(bind: &Bind, combo: &Combo) -> bool {
-    let any_modifier = bind.flags.iter().any(|f| f == "ignore_mods");
-    Combo::parse(&bind.keys).is_ok_and(|own| {
-        let own = if any_modifier { own.with_modifiers(combo.mods) } else { own };
-        own == *combo
-    })
+/// La combinación de un atajo, con `mods` si se activa con cualquier modificador.
+fn combo(bind: &Bind, mods: u32) -> Option<Combo> {
+    let own = Combo::parse(&bind.keys).ok()?;
+    Some(if bind.has("ignore_mods") { own.with_modifiers(mods) } else { own })
 }
 
 /// Deja en el informe solo lo que tiene que ver con una combinación.
 ///
 /// `keys` puede ser una combinación que Hyprland rechaza: si la configuración la usa,
 /// se conserva el problema.
-pub fn explain(mut report: Report, keys: &str) -> Report {
-    let combo = Combo::parse(keys).ok();
+///
+/// Devuelve un error si no es válida y la configuración tampoco la usa.
+pub fn explain(mut report: Report, keys: &str) -> Result<Report, ComboError> {
+    let wanted = Combo::parse(keys);
     let plain = |text: &str| text.replace(' ', "").to_lowercase();
-    report.binds.retain(|b| combo.as_ref().is_some_and(|c| answers(b, c)));
-    report.diagnostics.retain(|d| match (&d.problem, &combo) {
-        (problem, _) if problem.is_incomplete() => true,
-        (_, Some(combo)) => Combo::parse(&d.combo).is_ok_and(|c| c == *combo),
-        (_, None) => !d.combo.is_empty() && plain(&d.combo) == plain(keys),
+    report.binds.retain(|b| wanted.as_ref().is_ok_and(|w| combo(b, w.mods).as_ref() == Some(w)));
+    report.diagnostics.retain(|d| {
+        d.problem.is_incomplete()
+            || match &wanted {
+                Ok(wanted) => Combo::parse(&d.combo).as_ref() == Ok(wanted),
+                Err(_) => !d.combo.is_empty() && plain(&d.combo) == plain(keys),
+            }
     });
-    report
+    match wanted {
+        Err(error) if report.diagnostics.is_empty() => Err(error),
+        _ => Ok(report),
+    }
 }
 
 /// Teclas que existen en casi cualquier teclado.
@@ -99,10 +103,10 @@ const KEYS: [&str; 64] = [
 /// Devuelve `None` si `modifiers` no son solo modificadores.
 pub fn free(binds: &[Bind], modifiers: &str) -> Option<Vec<Combo>> {
     let mods = Combo::parse_modifiers(modifiers)?;
-    let global: Vec<&Bind> =
-        binds.iter().filter(|b| b.submap.is_empty() || b.flags.iter().any(|f| f == "submap_universal")).collect();
+    let global = binds.iter().filter(|b| b.submap.is_empty() || b.has("submap_universal"));
+    let used: Vec<Combo> = global.filter_map(|b| combo(b, mods)).collect();
     let combos = KEYS.iter().filter_map(|key| Some(Combo::parse(key).ok()?.with_modifiers(mods)));
-    Some(combos.filter(|combo| !global.iter().any(|b| answers(b, combo))).collect())
+    Some(combos.filter(|combo| !used.contains(combo)).collect())
 }
 
 #[cfg(test)]

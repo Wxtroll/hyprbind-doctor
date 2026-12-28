@@ -66,20 +66,9 @@ local function describe(a)
 end
 
 -- Atajos -----------------------------------------------------------------
-local function display(s) return (s:gsub("%s", ""):lower()) end
-
 local FLAGS = { "locked", "release", "click", "drag", "long_press", "repeating", "non_consuming", "auto_consuming",
   "transparent", "ignore_mods", "dont_inhibit", "submap_universal", "mouse", "allow_input_capture" }
-local live, next_id, submap = {}, 0, ""
-
-local function without(gone)
-  local keep, ids = {}, {}
-  for _, b in ipairs(live) do
-    if gone(b) then ids[#ids + 1] = b.id else keep[#keep + 1] = b end
-  end
-  live = keep
-  return ids
-end
+local next_id, submap = 0, ""
 
 mock_bind = function(keys, action, opts)
   local at = origin()
@@ -94,13 +83,11 @@ mock_bind = function(keys, action, opts)
   local b = { ev = "bind", id = next_id, keys = keys, submap = submap, flags = flags,
     device = opts.device and json(opts.device) or "", desc = tostring(opts.description or opts.desc or ""),
     action = describe(action), at = at }
-  live[#live + 1] = b
   emit(b)
 
   local handle = {}
   function handle.remove()
-    emit { ev = "unbind", keys = keys, submap = submap, removed = without(function(x) return x == b end),
-      by_handle = true, wrapped = false, at = (origin()) }
+    emit { ev = "unbind", keys = keys, submap = submap, handle = b.id, wrapped = false, at = (origin()) }
   end
   handle.unbind = handle.remove
   function handle.set_enabled() end
@@ -112,9 +99,7 @@ hl.bind = mock_bind
 function hl.unbind(keys)
   local at, wrapped = origin()
   if type(keys) ~= "string" then return end
-  local wanted = display(keys)
-  local removed = without(function(b) return keys == "all" or display(b.keys) == wanted end)
-  emit { ev = "unbind", keys = keys, submap = submap, removed = removed, by_handle = false, wrapped = wrapped, at = at }
+  emit { ev = "unbind", keys = keys, submap = submap, wrapped = wrapped, at = at }
 end
 
 function hl.define_submap(name, reset, fn)
@@ -188,30 +173,35 @@ local function failure(raw)
   return { raw = raw, msg = msg, at = at }
 end
 
+local function report(e)
+  if type(e) ~= "table" then e = { msg = tostring(e), at = {} } end -- sin memoria no hay pila
+  emit { ev = "error", msg = e.msg, at = e.at }
+end
+
 -- Hyprland anota el error de un require y sigue; solo falla si no existe.
 function _G.require(name)
   local r = table.pack(xpcall(real_require, failure, name))
   if r[1] then return table.unpack(r, 2, r.n) end
-  local e = type(r[2]) == "table" and r[2] or { raw = r[2], msg = tostring(r[2]), at = {} }
-  if tostring(e.raw):match("^module '.-' not found") then error(e.raw, 0) end
-  emit { ev = "error", msg = e.msg, at = e.at }
+  local raw = type(r[2]) == "table" and r[2].raw or r[2]
+  if tostring(raw):match("^module '.-' not found") then error(raw, 0) end
+  report(r[2])
   return {}
 end
 
 -- Efectos externos -------------------------------------------------------
 local function blocked(what)
-  return function(c) emit { ev = "blocked", what = what, arg = tostring(c), at = (origin()) }; return nil, "bloqueado", 1 end
+  return function() emit { ev = "blocked", what = what }; return nil, "bloqueado", 1 end
 end
 os.execute, io.popen, os.remove, os.rename, os.tmpname = blocked "os.execute", blocked "io.popen", blocked "os.remove",
   blocked "os.rename", blocked "os.tmpname"
 os.exit = function() error("os.exit bloqueado", 2) end
 io.open = function(p, mode)
-  if type(mode) == "string" and mode:match("[wa+]") then return blocked("io.open")(p) end
+  if type(mode) == "string" and mode:match("[wa+]") then return blocked("io.open")() end
   return real_open(p, mode)
 end
 -- Un archivo que acepta todo y no escribe nada.
 local null = setmetatable({}, { __index = function() return function(self) return self end end })
-io.output = function(p) if p then blocked("io.output")(p) end; return null end
+io.output = function(p) if p then blocked("io.output")() end; return null end
 io.stdout, io.stderr = null, null
 io.write = function() return null end
 print = function() end
@@ -220,17 +210,11 @@ debug.sethook, debug.gethook = nil, nil
 -- Ejecución --------------------------------------------------------------
 emit { ev = "file", path = entry, at = {} }
 local f, err = real_loadfile(entry)
-local e
 if f then
-  local ok
-  ok, e = xpcall(f, failure)
-  if ok then e = nil end
+  local ok, e = xpcall(f, failure)
+  if not ok then report(e) end
 else -- error de sintaxis
   local line, msg = err:match("^[^\n]-:(%d+): (.*)$")
-  e = { msg = msg or err, at = { line and { file = entry, line = math.tointeger(line) } } }
-end
-if e then
-  if type(e) ~= "table" then e = { msg = tostring(e), at = {} } end -- sin memoria no hay pila
-  emit { ev = "error", msg = e.msg, at = e.at }
+  report { msg = msg or err, at = { line and { file = entry, line = math.tointeger(line) } } }
 end
 emit { ev = "end" }

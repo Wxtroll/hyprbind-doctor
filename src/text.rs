@@ -1,6 +1,7 @@
 //! Todos los textos que ve el usuario, en español e inglés.
 
-use hyprbind_doctor::{Action, ComboError, Diagnostic, Error, Problem, Severity};
+use crate::cli::UsageError;
+use hyprbind_doctor::{Action, ComboError, Diagnostic, Error, Problem, Severity, suggest_key};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
@@ -76,10 +77,10 @@ pub fn severity(severity: Severity, lang: Lang) -> &'static str {
 
 /// Lo que hace un atajo, en una línea.
 pub fn action(action: &Action, lang: Lang) -> String {
-    match action.kind.as_str() {
-        "exec_cmd" | "exec_raw" => action.arg.clone(),
-        "function" => lang.pick("función de Lua", "Lua function").to_owned(),
-        kind => format!("{kind} {}", action.arg).trim_end().to_owned(),
+    match (action.command(), action.kind.as_str()) {
+        (Some(command), _) => command.to_owned(),
+        (None, "function") => lang.pick("función de Lua", "Lua function").to_owned(),
+        (None, kind) => format!("{kind} {}", action.arg).trim_end().to_owned(),
     }
 }
 
@@ -272,6 +273,26 @@ pub fn failure(error: &Error, lang: Lang) -> String {
             format!("Hyprland could not be asked, so only the files are checked: {detail}"),
         ),
     }
+}
+
+pub fn usage(error: &UsageError, lang: Lang) -> String {
+    let problem = match error {
+        UsageError::Unknown(what) => {
+            lang.pick(format!("no entiendo \"{what}\""), format!("unknown argument \"{what}\""))
+        }
+        UsageError::Missing(what) => lang.pick(format!("falta el valor de {what}"), format!("{what} needs a value")),
+    };
+    format!("{problem}\n{}", lang.pick("Consulta hyprbind-doctor --help", "See hyprbind-doctor --help"))
+}
+
+pub fn wrong_combo(error: &ComboError, lang: Lang) -> String {
+    let mut text = combo_error(error, lang);
+    if let ComboError::UnknownKey(key) = error
+        && let Some(right) = suggest_key(key)
+    {
+        text += &lang.pick(format!(". Se llama {right}"), format!(". It is called {right}"));
+    }
+    text
 }
 
 #[cfg(test)]

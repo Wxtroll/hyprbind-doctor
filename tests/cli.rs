@@ -11,7 +11,10 @@ fn case(name: &str) -> PathBuf {
 /// El binario como si Hyprland estuviera cerrado, para no depender de la sesión.
 fn app(lang: &str) -> Command {
     let mut app = Command::new(env!("CARGO_BIN_EXE_hyprbind-doctor"));
-    app.env_remove("HYPRLAND_INSTANCE_SIGNATURE").env_remove("LC_MESSAGES").env("LC_ALL", lang);
+    app.env_remove("HYPRLAND_INSTANCE_SIGNATURE")
+        .env_remove("LC_MESSAGES")
+        .env_remove("XDG_CONFIG_HOME")
+        .env("LC_ALL", lang);
     app
 }
 
@@ -44,13 +47,7 @@ fn home(name: &str, files: &[&str]) -> PathBuf {
 }
 
 fn at_home(home: &Path, args: &[&str]) -> Output {
-    app("es_ES.UTF-8")
-        .env("HOME", home)
-        .env("USER", "zutano")
-        .env_remove("XDG_CONFIG_HOME")
-        .args(args)
-        .output()
-        .unwrap()
+    app("es_ES.UTF-8").env("HOME", home).env("USER", "zutano").args(args).output().unwrap()
 }
 
 #[test]
@@ -71,7 +68,7 @@ fn guide_case_is_an_error_when_hyprland_has_it_loaded() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let path = format!("{}:{}:/usr/bin", root.join("tests/hyprctl").display(), root.join("tests/bin").display());
     let mut app = app("es");
-    app.env("HOME", home).env_remove("XDG_CONFIG_HOME").env("PATH", path).env("HYPRLAND_INSTANCE_SIGNATURE", "x");
+    app.env("HOME", home).env("PATH", path).env("HYPRLAND_INSTANCE_SIGNATURE", "x");
     let text = stdout(&app.output().unwrap());
     assert!(text.contains("3 atajos, los mismos que en Hyprland 0.57.2"), "{text}");
     assert!(text.contains("ERROR  SUPER + Return: definido 3 veces"), "{text}");
@@ -91,13 +88,7 @@ fn chosen_file_is_not_compared_with_hyprland() {
 fn unresponsive_hyprland_is_not_reported_as_closed() {
     let run = |args: &[&str]| {
         let home = home("sin-respuesta", &["bucle/hyprland.lua"]);
-        app("es")
-            .env("HOME", home)
-            .env_remove("XDG_CONFIG_HOME")
-            .env("HYPRLAND_INSTANCE_SIGNATURE", "nada")
-            .args(args)
-            .output()
-            .unwrap()
+        app("es").env("HOME", home).env("HYPRLAND_INSTANCE_SIGNATURE", "nada").args(args).output().unwrap()
     };
     let output = run(&[]);
     assert!(stderr(&output).contains("No se pudo preguntar a Hyprland"), "{}", stderr(&output));
@@ -244,7 +235,7 @@ fn report_has_no_personal_data() {
 fn report_hides_the_user_in_wrong_keys_and_without_the_variable() {
     let home = home("teclas", &["usuario/hyprland.lua"]);
     let mut report = app("es");
-    report.env("HOME", &home).env_remove("USER").env_remove("XDG_CONFIG_HOME").arg("report");
+    report.env("HOME", &home).env_remove("USER").arg("report");
     for output in [at_home(&home, &["report"]), report.output().unwrap()] {
         let text = stdout(&output);
         assert!(text.contains("USER") && !text.to_lowercase().contains("zutano"), "{text}");

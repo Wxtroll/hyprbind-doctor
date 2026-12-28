@@ -172,9 +172,10 @@ pub fn check(events: &[Event], live: Option<&[LiveBind]>, exists: &dyn Fn(&str) 
     let active = replay(events, &mut diagnostics);
 
     let mut loaded = live_counts(live.unwrap_or_default());
-    repeated_binds(events, &active, &loaded, &mut diagnostics);
+    let reloads = reloads(events);
+    repeated_binds(&reloads, &active, &loaded, &mut diagnostics);
     programs(&active, exists, &mut diagnostics);
-    repeated_files(events, &mut diagnostics);
+    repeated_files(events, &reloads, &mut diagnostics);
 
     let complete = !diagnostics.iter().any(|d| d.problem.is_incomplete());
     let matches = (live.is_some() && complete).then(|| {
@@ -221,14 +222,17 @@ fn replay<'a>(events: &'a [Event], diagnostics: &mut Vec<Diagnostic>) -> Vec<Act
                 active.push(new);
             }
             Event::Rejected { keys, at } => diagnostics.extend(rejected(keys, at)),
-            Event::Unbind { keys, submap, removed, by_handle, wrapped, at } => {
-                let (gone, kept): (Vec<_>, Vec<_>) = active.into_iter().partition(|a| removed.contains(&a.bind.id));
-                active = kept;
-                if !by_handle && keys != "all" {
+            Event::Unbind { keys, submap, handle, wrapped, at } => {
+                let reached = |a: &mut Active| match handle {
+                    Some(id) => a.bind.id == *id,
+                    None => keys == "all" || same_text(keys, &a.bind.keys),
+                };
+                let gone: Vec<_> = active.extract_if(.., reached).collect();
+                if handle.is_none() && keys != "all" {
                     let problem = if gone.is_empty() {
                         (!wrapped).then(|| no_effect(keys, at, &active, &events[i..]))
                     } else {
-                        other_submaps(keys, submap, *wrapped, at, &gone)
+                        other_submaps(submap, *wrapped, at, &gone)
                     };
                     diagnostics.extend(problem);
                 }
@@ -279,6 +283,12 @@ fn rejected(keys: &str, at: &[Loc]) -> Option<Diagnostic> {
     Some(Diagnostic { problem, combo: keys.to_owned(), submap: String::new(), origins: trace(at) })
 }
 
+/// Hyprland no interpreta lo que recibe `unbind`: compara el texto sin espacios ni mayúsculas.
+fn same_text(a: &str, b: &str) -> bool {
+    let plain = |text: &str| text.replace(|c: char| c.is_ascii_whitespace(), "").to_ascii_lowercase();
+    plain(a) == plain(b)
+}
+
 /// Explica un `unbind` que no quitó nada.
 fn no_effect(keys: &str, at: &[Loc], active: &[Active], later: &[Event]) -> Diagnostic {
     let wanted = Combo::parse_lenient(keys);
@@ -301,14 +311,14 @@ fn no_effect(keys: &str, at: &[Loc], active: &[Active], later: &[Event]) -> Diag
 /// Avisa si un `unbind` alcanzó submapas que probablemente no se querían tocar.
 /// Si solo quitó atajos de un submapa ajeno, se entiende que era lo que se buscaba,
 /// salvo que lo hiciera un envoltorio, que solo pretende sustituir el atajo actual.
-fn other_submaps(keys: &str, submap: &str, wrapped: bool, at: &[Loc], gone: &[Active]) -> Option<Diagnostic> {
+fn other_submaps(submap: &str, wrapped: bool, at: &[Loc], gone: &[Active]) -> Option<Diagnostic> {
     let mut submaps: Vec<String> = gone.iter().map(|a| a.bind.submap.clone()).filter(|s| s != submap).collect();
     submaps.dedup();
     let here = gone.iter().any(|a| a.bind.submap == submap);
     if submaps.is_empty() || !(here || wrapped || submaps.len() > 1) {
         return None;
     }
-    let combo = gone.first().map_or_else(|| keys.to_owned(), |a| a.combo.to_string());
+    let combo = gone[0].combo.to_string();
     let mut origins = trace(at);
     origins.extend(gone.iter().filter(|a| a.bind.submap != submap).map(|a| Origin::from(a.bind)));
     Some(Diagnostic { problem: Problem::UnbindOtherSubmap { submaps }, combo, submap: submap.to_owned(), origins })
@@ -322,9 +332,11 @@ fn live_counts(live: &[LiveBind]) -> HashMap<LiveBind, usize> {
     counts
 }
 
+type Reload<'a> = (&'a str, Vec<&'a Vec<Loc>>);
+
 /// Archivos cargados más de una vez, con el origen de cada carga.
-fn reloads(events: &[Event]) -> Vec<(&str, Vec<&Vec<Loc>>)> {
-    let mut files: Vec<(&str, Vec<&Vec<Loc>>)> = Vec::new();
+fn reloads(events: &[Event]) -> Vec<Reload<'_>> {
+    let mut files: Vec<Reload> = Vec::new();
     for event in events {
         let Event::File { path, at } = event else { continue };
         match files.iter_mut().find(|(file, _)| file == path) {
@@ -338,23 +350,22 @@ fn reloads(events: &[Event]) -> Vec<(&str, Vec<&Vec<Loc>>)> {
 
 /// Atajos activos que se ejecutarían a la vez.
 fn repeated_binds(
-    events: &[Event],
+    reloads: &[Reload],
     active: &[Active],
     loaded: &HashMap<LiveBind, usize>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let reloads = reloads(events);
     for group in groups(active.iter().collect(), Active::collides) {
         let origins = |binds: &[&Active]| binds.iter().map(|a| Origin::from(a.bind)).collect::<Vec<_>>();
         let by_action = groups(group.clone(), |a, b| a.bind.action == b.bind.action);
         for same in by_action.iter().filter(|same| same.len() > 1) {
             let first = same[0];
             let times = loaded.get(&LiveBind::expected(first.bind, &first.combo)).copied().unwrap_or(0);
-            let same_line = same[1..].iter().any(|a| a.bind.at.first() == first.bind.at.first());
-            let reloaded =
-                first.bind.at.first().filter(|_| same_line).and_then(|loc| {
-                    reloads.iter().find(|(file, _)| *file == loc.file).map(|(file, _)| (*file).to_owned())
-                });
+            let line = first.bind.at.first();
+            let same_line = same[1..].iter().any(|a| a.bind.at.first() == line);
+            let reloaded = line
+                .filter(|loc| same_line && reloads.iter().any(|(file, _)| *file == loc.file))
+                .map(|loc| loc.file.clone());
             let problem = Problem::Duplicate { confirmed: times >= same.len(), reloaded };
             diagnostics.push(first.report(problem, origins(same)));
         }
@@ -381,26 +392,24 @@ fn groups<'a, 'b>(
 
 fn programs(active: &[Active], exists: &dyn Fn(&str) -> bool, diagnostics: &mut Vec<Diagnostic>) {
     for a in active {
-        let problem = match a.bind.action.kind.as_str() {
-            "exec_cmd" | "exec_raw" => match program(&a.bind.action.arg) {
-                Some(name) if exists(name) => continue,
-                Some(name) => Problem::MissingProgram { program: name.to_owned() },
-                None => Problem::Unverifiable,
-            },
-            "function" => Problem::Unverifiable,
-            _ => continue,
+        let problem = match a.bind.action.command().map(program) {
+            Some(Some(name)) if exists(name) => continue,
+            Some(Some(name)) => Problem::MissingProgram { program: name.to_owned() },
+            Some(None) => Problem::Unverifiable,
+            None if a.bind.action.kind == "function" => Problem::Unverifiable,
+            None => continue,
         };
         diagnostics.push(a.report(problem, vec![a.bind.into()]));
     }
 }
 
 /// Archivos con atajos que se cargaron varias veces.
-fn repeated_files(events: &[Event], diagnostics: &mut Vec<Diagnostic>) {
-    for (file, loads) in reloads(events) {
-        let has_binds = events.iter().any(|e| matches!(e, Event::Bind(b) if b.at.iter().any(|loc| loc.file == file)));
+fn repeated_files(events: &[Event], reloads: &[Reload], diagnostics: &mut Vec<Diagnostic>) {
+    for (file, loads) in reloads {
+        let has_binds = events.iter().any(|e| matches!(e, Event::Bind(b) if b.at.iter().any(|loc| loc.file == *file)));
         if has_binds {
-            let problem = Problem::FileLoadedTwice { file: file.to_owned(), times: loads.len() };
-            diagnostics.push(general(problem, loads.into_iter().flat_map(|at| trace(at)).collect()));
+            let problem = Problem::FileLoadedTwice { file: (*file).to_owned(), times: loads.len() };
+            diagnostics.push(general(problem, loads.iter().flat_map(|at| trace(at)).collect()));
         }
     }
 }
